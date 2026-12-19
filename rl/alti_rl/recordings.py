@@ -12,6 +12,11 @@ transition to the same plane's following row (-1 when the plane died, respawned 
 pairs are ready-made transitions. Per row, the damage and kill events of that update are folded in: `damage_taken`
 (tenths of hp), `terrain_damage` (damage without a source, i.e. crashing into the map), and `died`.
 
+Controls: bot server recordings carry the real controls (bits 0-6, as documented in game_object.proto). In the
+altistats ladder replays we looked at, controls only ever have bits 21-23 set, and bits 21 and 22 both go with turning
+in either direction; they seem to say that a plane is turning, not which way (the recorder is a spectator, which never
+sees other players' keys). Don't train anything that needs real inputs on those.
+
 `python -m alti_rl.recordings DIR OUT --workers 8` converts every recording in DIR into shards of a few hundred
 games each (OUT/shard_000.pt, ...), each a dict of concatenated rows plus a `game` index into `games` (per-game meta).
 """
