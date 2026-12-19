@@ -33,6 +33,20 @@ Everything is in the same units as `x`/`y` (half-pixels). `clearance` interpolat
 
 `server_style_rays` reproduces the server's own `clear_distances` (16 pixel grid, three parallel lines a plane radius apart, 2 degree steps, capped at 220 pixels) from the geometry, so you can compute them for data recorded without them. On `ffa_cave` and `ball_4ice` it matched about 98% of the server's values exactly and 99.7% within one grid cell. `python -m alti_rl.map_features recording.pb --png field.png` runs these checks on a recording and draws the clearance field.
 
+## Recordings as training data
+
+`alti_rl.recordings` turns recordings (the server's `record` output, and altistats replays, which use the same format) into flat tensors: one row per plane per update with its state and controls, `next` linking each row to the same plane's next row (-1 at death or respawn), and per-row `damage_taken`, `terrain_damage` (a plane damaging itself means it hit the map), `died` and `killer`. `python -m alti_rl.recordings DIR OUT --workers 4` converts a directory of recordings into shards of 250 games (about 1.5 GB each for 4v4 ladder games; 0.3 s per game to parse).
+
+## Running on Windows
+
+`BotServer` works on Windows without FIFOs: the server opens `$SERVER_RUNTIME/command` and `$SERVER_RUNTIME/update` as ordinary files, and with `SERVER_RUNTIME=\\.\pipe\alti-<id>` those paths are named pipes, which `bot_server.py` creates with the standard library. It starts the server as `java -cp java_dist/BotServer-*/lib/* botserver.Main` (`BOT_SERVER_LIB` and `JAVA_HOME` override the lib directory and the java). `uv sync` takes torch from the PyTorch CUDA 12.8 index on Windows, since PyPI only has CPU builds there. To generate `alti_rl/proto` without `make`:
+
+```
+uvx --from "grpcio-tools<1.75" python -m grpc_tools.protoc -I../proto --python_out=alti_rl/proto ../proto/*.proto
+```
+
+then apply the same `sed` as the Makefile (`import x_pb2 as` → `from . import x_pb2 as`) and add an empty `__init__.py`. `SoloEnv` runs at about 4000 steps/s (130x realtime) per server here.
+
 ## Next steps
 
 At the moment, we can train a Q function network in the way described above, and then run the greedy poliy (choosing an action with highest value) online with `alti_rl.online_client`. I found that this bot succeeds pretty well at avoiding crashing on `ffa_cave`.
