@@ -97,7 +97,7 @@ class BotServer:
 
     def read_map_load(self, up: Update):
         for event in up.events:
-            if event.map_load is not None:
+            if event.HasField("map_load"):
                 self.map_geometry = event.map_load.map
 
     def __enter__(self):

@@ -16,6 +16,23 @@ The pipeline is:
 - Then, `alti_rl.networks` defines a module dedicated to taking un-normalized positions to "position embeddings". Position embeddings might tell us something about the map geometry (clear distances, etc.) This can be learned per-map. Eventually it may be a good idea to manually define some features as a function of the map geometry. For now I'm curious whether these embeddings can be learned.
 - Then, a small MLP goes from here to a vector-valued output, and `learn_crash` applies a sigmoid and trains this to be a Q function.
 
+## Map features
+
+`alti_rl.map_features` computes position-dependent features from the map geometry the server sends on map load (`BotServer.map_geometry`; `fly_solo` now saves it in its output as `data["map_geometry"]`):
+
+```python
+from alti_rl.map_features import MapFeatures
+
+feats = MapFeatures.from_bytes(data["map_geometry"])  # or MapFeatures.cached(server.map_geometry)
+pos = torch.stack([data["x"], data["y"]], 1)
+clear = feats.clearance(pos)                         # N: signed distance to the nearest obstacle, < 0 inside
+rays = feats.rays(pos, data["angle"], n_rays=16)     # N 16: free distance in 16 directions around the nose
+```
+
+Everything is in the same units as `x`/`y` (half-pixels). `clearance` interpolates a grid of exact distances computed once per map (about 1 MB and a few seconds for `ffa_cave`, cached under `ALTI_HOME/map_features`); it is within 4 half-pixels of the exact distance everywhere and takes about 10 ms per million positions on CPU. `rays` marches along each direction using that grid, so it batches the same way (about 2 s per million rays on CPU); pass `radius` to get how far a disc of that size can travel, which is closer to what crashing means than a thin ray.
+
+`server_style_rays` reproduces the server's own `clear_distances` (16 pixel grid, three parallel lines a plane radius apart, 2 degree steps, capped at 220 pixels) from the geometry, so you can compute them for data recorded without them. On `ffa_cave` and `ball_4ice` it matched about 98% of the server's values exactly and 99.7% within one grid cell. `python -m alti_rl.map_features recording.pb --png field.png` runs these checks on a recording and draws the clearance field.
+
 ## Next steps
 
 At the moment, we can train a Q function network in the way described above, and then run the greedy poliy (choosing an action with highest value) online with `alti_rl.online_client`. I found that this bot succeeds pretty well at avoiding crashing on `ffa_cave`.
