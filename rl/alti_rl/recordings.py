@@ -106,6 +106,10 @@ def load_planes(path: str | Path) -> dict:
             terrain_col.append(terrain.get(o.owner, 0))
         t += u.duration
 
+    for k in ("position_x", "position_y"):
+        # uint32 on the wire: a plane just past the map's lower edge comes out near 2**32 (the server's recordPosY
+        # subtracts minX instead of minY, so y can dip below 0). Read it as signed.
+        cols[k] = [v - (1 << 32) if v >= 1 << 31 else v for v in cols[k]]
     out = {RENAME.get(k, k): torch.tensor(v, dtype=PLANE_FIELDS[k]) for k, v in cols.items()}
     out["t"] = torch.tensor(t_col, dtype=torch.int32)
     out["damage_taken"] = torch.tensor(dmg_col, dtype=torch.int32)
