@@ -71,11 +71,17 @@ def read_updates(path: str | Path):
         yield u
 
 
+def _signed(v: int) -> int:
+    return v - (1 << 32) if v >= 1 << 31 else v
+
+
 def load_planes(path: str | Path) -> dict:
     cols: dict[str, list] = {k: [] for k in PLANE_FIELDS}
     t_col, dmg_col, terrain_col = [], [], []
     kills: list[tuple[int, int, int]] = []  # (t, who_died, who_killed or -1)
-    meta = {"path": str(path), "map": None, "map_geometry": None, "players": {}}
+    meta = {"path": str(path), "map": None, "map_geometry": None, "players": {}, "goals": [], "goal_objects": {}}
+    damage_events: list[tuple[int, int, int, int]] = []  # (t, source or -1, target, amount in tenths of hp)
+    ball_rows: list[tuple[int, int, int, int]] = []  # (t, uid, x, y) of loose balls (a carried ball is a plane powerup)
     t = 0
     for u in read_updates(path):
         damage: dict[int, int] = {}
@@ -85,11 +91,14 @@ def load_planes(path: str | Path) -> dict:
             if kind == "damage":
                 d = e.damage
                 damage[d.target] = damage.get(d.target, 0) + d.amount
+                damage_events.append((t, d.source if d.HasField("source") else -1, d.target, d.amount))
                 if not d.HasField("source") or d.source == d.target:  # hitting the map is damage from yourself
                     terrain[d.target] = terrain.get(d.target, 0) + d.amount
             elif kind == "kill":
                 k = e.kill
                 kills.append((t, k.who_died, k.who_killed if k.HasField("who_killed") else -1))
+            elif kind == "goal":
+                meta["goals"].append((t, list(e.goal.who_scored)))  # scorer first, then assists
             elif kind == "map_load" and meta["map"] is None:
                 meta["map"] = e.map_load.name
                 meta["map_geometry"] = e.map_load.map.SerializeToString()
@@ -97,6 +106,12 @@ def load_planes(path: str | Path) -> dict:
                 p = e.set_player
                 meta["players"][p.id] = {"name": p.name, "team": p.team, "level": p.level, "ace_rank": p.ace_rank, "vapor": p.vapor}
         for o in u.objects:
+            if o.type == 14:  # loose ball
+                ball_rows.append((t, o.uid, _signed(o.position_x), _signed(o.position_y)))
+                continue
+            if o.type == 74 and o.uid not in meta["goal_objects"]:  # goals don't move: keep the first sighting
+                meta["goal_objects"][o.uid] = {"team": o.team, "x": _signed(o.position_x), "y": _signed(o.position_y),
+                                               "angle": o.angle, "scale": o.scale, "flip_x": o.flip_x, "flip_y": o.flip_y}
             if o.type >= 5:  # planes are 0..4
                 continue
             for k in PLANE_FIELDS:
@@ -144,6 +159,10 @@ def load_planes(path: str | Path) -> dict:
                 out["killer"][i] = killer
                 break
     meta["kills"] = len(kills)
+    # per-game event tables (rows: t first). Positions in half-pixels, read as signed.
+    meta["kill_events"] = torch.tensor(kills, dtype=torch.int32).reshape(-1, 3)  # t, who_died, who_killed (-1 crash)
+    meta["damage"] = torch.tensor(damage_events, dtype=torch.int32).reshape(-1, 4)  # t, source (-1), target, amount
+    meta["balls"] = torch.tensor(ball_rows, dtype=torch.int32).reshape(-1, 4)  # t, uid, x, y (loose ball only)
     out["meta"] = meta
     return out
 
