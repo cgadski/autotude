@@ -37,3 +37,13 @@ packages = ["alti_rl"]
 
 [language-server.basedpyright.config]
 basedpyright.analysis.typeCheckingMode = "off"
+
+# On Windows PyPI only has CPU builds of torch; take it from the PyTorch CUDA 12.8 index there
+# (12.8 is the first with wheels for RTX 50-series cards). Linux keeps PyPI's CUDA builds.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
