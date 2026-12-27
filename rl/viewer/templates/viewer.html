@@ -1,19 +1,37 @@
-<!DOCTYPE >
+<!DOCTYPE html>
 <html>
     <head>
         <meta charset="utf-8" />
 
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+        <!-- opening from the home screen runs standalone, without Safari's
+             bars (Add to Home Screen keeps the current URL) -->
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
         <title>Viewer</title>
         <style>
+            :root {
+                --panel: rgba(14, 16, 22, 0.78);
+                --panel-border: rgba(255, 255, 255, 0.08);
+                --text: #e8eaf0;
+                --text-dim: #8d93a3;
+                --accent: #5aa9ff;
+            }
+
             body {
                 margin: 0;
                 padding: 0;
+                background: #15171c;
+                color: var(--text);
+                font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
             }
 
             #container {
                 height: 100vh;
+                height: 100dvh; /* as Safari shows it with the URL bar */
                 width: 100%;
                 display: flex;
                 flex-direction: column;
@@ -24,27 +42,48 @@
                 flex-grow: 1;
                 overflow: hidden;
                 position: relative;
+                /* keep clear of the status bar (standalone, viewport-fit=cover) */
+                padding-top: env(safe-area-inset-top);
             }
 
-            #sidebar {
+            #sidebar,
+            #help {
                 position: absolute;
-                top: 0;
-                left: 0;
-                height: 100%;
-                width: 600px; /* Set a fixed width */
-                padding-left: 1em;
-                display: none;
+                top: 12px;
+                max-height: calc(100% - 24px);
                 overflow-y: auto;
-                background-color: rgba(255, 255, 255, 0.3);
                 box-sizing: border-box;
+                padding: 10px 14px;
+                display: none;
+                background: var(--panel);
+                border: 1px solid var(--panel-border);
+                border-radius: 8px;
+                backdrop-filter: blur(6px);
+                box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
             }
 
-            #sidebar.show {
+            #sidebar.show,
+            #help.show {
                 display: block;
             }
 
+            #sidebar {
+                left: 12px;
+                width: min(460px, calc(100% - 24px));
+            }
+
             #sidebar p {
-                margin: 0.2em 0;
+                margin: 0.15em 0;
+            }
+
+            #sidebar a {
+                color: var(--accent);
+                text-decoration: none;
+                font-variant-numeric: tabular-nums;
+            }
+
+            #sidebar a:hover {
+                text-decoration: underline;
             }
 
             #sidebar p i {
@@ -53,19 +92,142 @@
             }
 
             #help {
-                position: absolute;
-                right: 0;
-                top: 0;
-                padding-right: 1em;
-                display: none;
+                right: 12px;
             }
 
-            #help.show {
-                display: block;
+            #scoreboard {
+                position: absolute;
+                top: 10px;
+                left: 50%;
+                transform: translateX(-50%);
+                display: none;
+                align-items: center;
+                gap: 10px;
+                padding: 2px 12px;
+                background: var(--panel);
+                border: 1px solid var(--panel-border);
+                border-radius: 8px;
+                font-variant-numeric: tabular-nums;
+                pointer-events: none;
+                white-space: nowrap;
+            }
+
+            #scoreboard.show {
+                display: flex;
+            }
+
+            /* shown while seeking in phone mode */
+            #seek {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: env(safe-area-inset-bottom);
+                height: 48px;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                background: var(--panel);
+                border-top: 1px solid var(--panel-border);
+                backdrop-filter: blur(6px);
+                /* dragging it sets the time (phone mode) */
+                touch-action: none;
+                cursor: pointer;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-touch-callout: none;
+            }
+
+            #seek.show {
+                display: flex;
+            }
+
+            #seek-fill {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                width: 0;
+                background: rgba(90, 169, 255, 0.2);
+            }
+
+            #seek-time {
+                position: relative;
+                font-variant-numeric: tabular-nums;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            }
+
+            /* flashes over the game when playback is toggled (phone mode) */
+            #flash {
+                position: absolute;
+                left: 0;
+                top: 0;
+                right: 0;
+                bottom: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            #flash.show {
+                animation: flash 0.6s ease-out;
+            }
+
+            #flash svg {
+                width: 96px;
+                height: 96px;
+                color: #fff;
+                filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.5));
+            }
+
+            @keyframes flash {
+                0% { opacity: 0.9; transform: scale(0.6); }
+                30% { opacity: 0.9; transform: scale(1); }
+                100% { opacity: 0; transform: scale(1.15); }
+            }
+
+            #scoreboard .score {
+                font-size: 19px;
+                font-weight: 700;
+                min-width: 1.2em;
+                text-align: center;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            }
+
+            #scoreboard .clock {
+                font-size: 14px;
+                color: var(--text);
+            }
+
+            #scoreboard .sudden-death {
+                color: #ffb347;
+                font-weight: 600;
             }
 
             #help p {
-                margin: 0.2em 0;
+                margin: 0.3em 0;
+                display: flex;
+                gap: 12px;
+                justify-content: space-between;
+                color: var(--text-dim);
+            }
+
+            #help kbd {
+                display: inline-block;
+                min-width: 1.4em;
+                padding: 0 6px;
+                text-align: center;
+                font: 12px/20px ui-monospace, Consolas, monospace;
+                color: var(--text);
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-bottom-width: 2px;
+                border-radius: 4px;
+            }
+
+            #help .desc {
+                color: var(--text);
             }
 
             #debug-container {
@@ -90,30 +252,95 @@
 
             #control-panel {
                 width: 100%;
-                background-color: rgba(255, 255, 255, 0.8);
-                padding: 20px;
+                background: #0e1016;
+                border-top: 1px solid var(--panel-border);
+                padding: 12px 16px;
+                /* keep clear of the home indicator (viewport-fit=cover) */
+                padding-bottom: max(12px, env(safe-area-inset-bottom));
                 box-sizing: border-box;
-                text-align: center;
 
                 display: flex;
                 flex-direction: row;
+                align-items: center;
                 justify-content: center;
+                gap: 14px;
             }
 
             #time_before,
             #time_after {
-                padding-left: 1em;
-                padding-right: 1em;
+                font-variant-numeric: tabular-nums;
+                min-width: 5.5em;
+            }
+
+            #time_before {
+                text-align: right;
             }
 
             #scrubber {
                 flex-grow: 1;
-                max-width: 600px;
+                max-width: 900px;
+                accent-color: var(--accent);
+                cursor: pointer;
             }
 
             #control-panel i {
                 font-style: normal;
-                color: rgb(172, 172, 172);
+                color: var(--text-dim);
+            }
+
+            #volume {
+                width: 80px;
+                accent-color: var(--accent);
+                cursor: pointer;
+            }
+
+            #play,
+            #mute,
+            #fullscreen,
+            #speed {
+                font: inherit;
+                color: var(--text);
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 6px;
+                cursor: pointer;
+            }
+
+            #play,
+            #mute,
+            #fullscreen {
+                width: 34px;
+                height: 28px;
+                padding: 0;
+            }
+
+            #speed {
+                padding: 3px 4px;
+            }
+
+            #speed option {
+                background: #0e1016;
+            }
+
+            #play:disabled {
+                cursor: default;
+                opacity: 0.5;
+            }
+
+            #control-panel .hint {
+                color: var(--text-dim);
+                font-size: 12px;
+                white-space: nowrap;
+            }
+
+            /* phone mode (Viewer.hx adds this class): tap plays/pauses, a
+               drag seeks, shown by the seek indicator */
+            body.phone {
+                overscroll-behavior: none;
+            }
+
+            body.phone #control-panel {
+                display: none;
             }
         </style>
     </head>
@@ -124,6 +351,11 @@
                 <div id="sidebar"></div>
                 <div id="help"></div>
                 <div id="scoreboard"></div>
+                <div id="seek">
+                    <div id="seek-fill"></div>
+                    <span id="seek-time"></span>
+                </div>
+                <div id="flash"></div>
 
                 <!-- needs inline height and width to signal to heaps that it doesn't need to set these properties -->
                 <canvas
@@ -133,17 +365,21 @@
                 ></canvas>
             </div>
             <div id="control-panel">
+                <button id="play" type="button" title="Play / pause (Space)" disabled>&#9654;</button>
                 <span id="time_before"></span>
-                <input
-                    id="scrubber"
-                    type="range"
-                    id="scrubber"
-                    min="0"
-                    max="100"
-                    value="0"
-                    disabled
-                />
+                <input id="scrubber" type="range" min="0" max="100" value="0" disabled />
                 <span id="time_after"></span>
+                <select id="speed" title="Playback speed">
+                    <option value="0.25">0.25&times;</option>
+                    <option value="0.5">0.5&times;</option>
+                    <option value="1" selected>1&times;</option>
+                    <option value="2">2&times;</option>
+                    <option value="4">4&times;</option>
+                </select>
+                <button id="mute" type="button" title="Sound on / off (N)">&#128266;</button>
+                <input id="volume" type="range" min="0" max="100" value="80" title="Volume" />
+                <button id="fullscreen" type="button" title="Full screen (Shift + F)">&#x26F6;</button>
+                <span class="hint">H for keys</span>
             </div>
         </div>
 
