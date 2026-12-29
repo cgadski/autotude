@@ -27,9 +27,25 @@ async function getGamesForPeriod(seriesKey: number, timeBinKey: number) {
 }
 
 export async function load({ url }) {
-  const series: number = url.searchParams.get("series")
-    ? parseInt(url.searchParams.get("series")!)
-    : 0;
+  // ongoing series first, then one-day events, newest first within each
+  // group; the first row is the default when no ?series= is given
+  const seriesRows = await query(
+    `
+    SELECT s.*, COALESCE(g.days, 0) AS days
+    FROM series s
+    LEFT JOIN (
+      SELECT series_key, COUNT(DISTINCT day_bin) AS days
+      FROM games NATURAL JOIN replays_wide
+      GROUP BY series_key
+    ) g USING (series_key)
+    ORDER BY (COALESCE(g.days, 0) <= 1), s.series_key DESC
+    `,
+  );
+
+  const seriesParam = url.searchParams.get("series");
+  const series: number = seriesParam
+    ? parseInt(seriesParam)
+    : seriesRows[0].series_key;
 
   const timeBins: TimeBin[] = await query(
     `
@@ -42,6 +58,10 @@ export async function load({ url }) {
     `,
     { args: [series] },
   );
+
+  // one-day event view (no calendar) when all games fall in a single day bin
+  const selected = seriesRows.find((row: any) => row.series_key === series);
+  const isTourny = (selected?.days ?? 0) <= 1;
 
   const params = {
     series: series,
@@ -59,7 +79,8 @@ export async function load({ url }) {
   return {
     params,
     timeBins,
-    series: await query("SELECT * FROM series"),
+    isTourny,
+    series: seriesRows,
     handles: (
       await query(
         "SELECT DISTINCT handle FROM handles NATURAL JOIN players_wide",

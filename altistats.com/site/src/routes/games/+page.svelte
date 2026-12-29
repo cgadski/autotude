@@ -30,13 +30,17 @@
         data.gameCountsByMonth.map((item) => [item.time_bin, item.game_count]),
     );
 
-    $: seriesRow = data.series[data.params.series];
+    $: seriesRow = data.series.find(
+        (row: any) => row.series_key === data.params.series,
+    );
 
     $: series = seriesRow.series_key;
 
-    $: seriesImg = ["planeball.png", "top_dog_1.png", "top_dog_2.png"][series];
+    $: seriesImg = isTourny
+        ? ["planeball.png", "top_dog_1.png", "top_dog_2.png"][series]
+        : "planeball.png";
 
-    $: isTourny = series > 0;
+    $: isTourny = data.isTourny;
 </script>
 
 <SiteHeader navPage="games" />
