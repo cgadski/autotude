@@ -47,6 +47,10 @@ services:
     volumes:
       - ${REPLAY_DIR}:/app/replays:ro
       - ../stats_db/:/app/stats_db
+      # read SQL scripts from the working tree so edits apply on the next cycle
+      - ../stats_db/tables:/app/tables:ro
+      - ../stats_db/views:/app/views:ro
+      - ../stats_db/stats:/app/stats:ro
     environment:
       REPLAY_DIR: /app/replays/
       STATS_DB: /app/stats_db/stats.db

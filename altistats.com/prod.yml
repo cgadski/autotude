@@ -55,6 +55,10 @@ services:
     volumes:
       - /root/alti_home/recordings:/app/recordings:ro
       - /root/stats_db/:/app/stats_db/
+      # SQL scripts read from the host; update with `just upload-sql`
+      - /root/stats_sql/tables:/app/tables:ro
+      - /root/stats_sql/views:/app/views:ro
+      - /root/stats_sql/stats:/app/stats:ro
     deploy:
       resources:
         limits:

@@ -39,6 +39,13 @@ up:
 up-build:
 	{{ COMPOSE }} up --build -d --remove-orphans
 
+# upload SQL scripts to the host; applies on the next stats cycle, no rebuild
+upload-sql:
+    ssh root@altistats.com "mkdir -p /root/stats_sql/tables /root/stats_sql/views /root/stats_sql/stats"
+    rsync -rz --delete ../stats_db/tables/ root@altistats.com:/root/stats_sql/tables/
+    rsync -rz --delete ../stats_db/views/ root@altistats.com:/root/stats_sql/views/
+    rsync -rz --delete ../stats_db/stats/ root@altistats.com:/root/stats_sql/stats/
+
 # uploading/building images
 
 docker_plat := "--platform=linux/amd64"

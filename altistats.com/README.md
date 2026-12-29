@@ -8,4 +8,6 @@ Next, pull images and upload the bot client configs with `just pull`, and upload
 
 If you want to save the stats builder from rebuilding `stats.db`, run `just reset-stats` to send your local copy. We also need to run this when we make a big change to the `stats_db` process.
 
+SQL script changes (`stats_db/tables/`, `stats_db/views/`, `stats_db/stats/`) don't need an image rebuild: the stats_db service reads them from `/root/stats_sql/` on the host via volume mounts. Run `just upload-sql` to rsync them over; changes apply on the next stats cycle.
+
 Finally `just up-build` to build and run the Docker compose spec in `prod.yml`.
