@@ -24,11 +24,12 @@ pull:
 	rsync -rhv build/client_configs/ root@altistats.com:/root/alti_home/client_configs/
 	{{ COMPOSE }} pull
 
-# build/upload replay viewer + resources
+# build/upload replay viewer + resources, served at /viewer/old/ (/viewer/ has the new viewer)
 upload-viewer:
 	make -C .. viewer/out/viewer.js game_resources
-	rsync -hzv --checksum ../viewer/viewer.html ../viewer/out/viewer.js root@altistats.com:/root/viewer/
-	rsync -rhzv --delete ../game_resources/out/ root@altistats.com:/root/viewer/game_resources/
+	ssh root@altistats.com "mkdir -p /root/viewer/old"
+	rsync -hzv --checksum ../viewer/viewer.html ../viewer/out/viewer.js root@altistats.com:/root/viewer/old/
+	rsync -rhzv --delete ../game_resources/out/ root@altistats.com:/root/viewer/old/game_resources/
 
 down:
 	{{ COMPOSE }} down
