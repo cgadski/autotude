@@ -42,6 +42,10 @@ class SoloEnv:
         self._server = BotServer(config)
         self._obs = {}
 
+    @property
+    def map_geometry(self):
+        return self._server.map_geometry
+
     def step(self, action):
         cmd = Cmd()
         action = (action > 0.5).astype(int)

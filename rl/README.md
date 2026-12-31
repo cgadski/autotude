@@ -16,6 +16,37 @@ The pipeline is:
 - Then, `alti_rl.networks` defines a module dedicated to taking un-normalized positions to "position embeddings". Position embeddings might tell us something about the map geometry (clear distances, etc.) This can be learned per-map. Eventually it may be a good idea to manually define some features as a function of the map geometry. For now I'm curious whether these embeddings can be learned.
 - Then, a small MLP goes from here to a vector-valued output, and `learn_crash` applies a sigmoid and trains this to be a Q function.
 
+## Map features
+
+`alti_rl.map_features` computes position-dependent features from the map geometry the server sends on map load (`BotServer.map_geometry`; `fly_solo` now saves it in its output as `data["map_geometry"]`):
+
+```python
+from alti_rl.map_features import MapFeatures
+
+feats = MapFeatures.from_bytes(data["map_geometry"])  # or MapFeatures.cached(server.map_geometry)
+pos = torch.stack([data["x"], data["y"]], 1)
+clear = feats.clearance(pos)                         # N: signed distance to the nearest obstacle, < 0 inside
+rays = feats.rays(pos, data["angle"], n_rays=16)     # N 16: free distance in 16 directions around the nose
+```
+
+Everything is in the same units as `x`/`y` (half-pixels). `clearance` interpolates a grid of exact distances computed once per map (about 1 MB and a few seconds for `ffa_cave`, cached under `ALTI_HOME/map_features`); it is within 4 half-pixels of the exact distance everywhere and takes about 10 ms per million positions on CPU. `rays` marches along each direction using that grid, so it batches the same way (about 2 s per million rays on CPU); pass `radius` to get how far a disc of that size can travel, which is closer to what crashing means than a thin ray.
+
+`server_style_rays` reproduces the server's own `clear_distances` (16 pixel grid, three parallel lines a plane radius apart, 2 degree steps, capped at 220 pixels) from the geometry, so you can compute them for data recorded without them. On `ffa_cave` and `ball_4ice` it matched about 98% of the server's values exactly and 99.7% within one grid cell. `python -m alti_rl.map_features recording.pb --png field.png` runs these checks on a recording and draws the clearance field.
+
+## Recordings as training data
+
+`alti_rl.recordings` turns recordings (the server's `record` output, and altistats replays, which use the same format) into flat tensors: one row per plane per update with its state and controls, `next` linking each row to the same plane's next row (-1 at death or respawn), and per-row `damage_taken`, `terrain_damage` (a plane damaging itself means it hit the map), `died` and `killer`. `python -m alti_rl.recordings DIR OUT --workers 4` converts a directory of recordings into shards of 250 games (about 1.5 GB each for 4v4 ladder games; 0.3 s per game to parse).
+
+## Running on Windows
+
+`BotServer` works on Windows without FIFOs: the server opens `$SERVER_RUNTIME/command` and `$SERVER_RUNTIME/update` as ordinary files, and with `SERVER_RUNTIME=\\.\pipe\alti-<id>` those paths are named pipes, which `bot_server.py` creates with the standard library. It starts the server as `java -cp java_dist/BotServer-*/lib/* botserver.Main` (`BOT_SERVER_LIB` and `JAVA_HOME` override the lib directory and the java). `uv sync` takes torch from the PyTorch CUDA 12.8 index on Windows, since PyPI only has CPU builds there. To generate `alti_rl/proto` without `make`:
+
+```
+uvx --from "grpcio-tools<1.75" python -m grpc_tools.protoc -I../proto --python_out=alti_rl/proto ../proto/*.proto
+```
+
+then apply the same `sed` as the Makefile (`import x_pb2 as` → `from . import x_pb2 as`) and add an empty `__init__.py`. `SoloEnv` runs at about 4000 steps/s (130x realtime) per server here.
+
 ## Next steps
 
 At the moment, we can train a Q function network in the way described above, and then run the greedy poliy (choosing an action with highest value) online with `alti_rl.online_client`. I found that this bot succeeds pretty well at avoiding crashing on `ffa_cave`.

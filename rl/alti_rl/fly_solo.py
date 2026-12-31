@@ -35,6 +35,8 @@ def get_trajectories(policy: Policy, steps: int):
     data = init_data(steps)
 
     with alti_rl.SoloEnv(map="ffa_cave") as env:
+        # serialized MapGeometry, for alti_rl.map_features.MapFeatures.from_bytes
+        data["map_geometry"] = env.map_geometry.SerializeToString()
         ob = {}
         for i in tqdm(range(steps)):
             act = policy.act(ob)
