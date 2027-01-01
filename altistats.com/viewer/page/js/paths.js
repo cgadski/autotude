@@ -1,7 +1,7 @@
 // Where the planes really flew, in recordings that say where the server put them (format 0.3.5 and newer).
 // In between, the recorder guessed how a plane flew on, and slid it to the right place when the next position came.
 // Here the slide is taken out, and the error it had by then is spread over the time before it.
-// The same method as SmoothPaths.hx in autotude.
+// The same method as viewer/autotude/SmoothPaths.hx in autotude: change both.
 import { planePlaces } from './pb.js';
 
 // what is left of the game's slide of 8 ticks when the moment with the new position is recorded

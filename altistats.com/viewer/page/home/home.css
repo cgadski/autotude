@@ -67,6 +67,7 @@ img.none { visibility: hidden; }
 .brief .game { grid-template-columns: 70px 100px minmax(0, 1fr) auto minmax(0, 1fr) 46px; }
 .brief .game img { width: 70px; height: 32px; }
 .brief :is(.when, .play) { display: none; }
+.brief .day { margin: 10px 0 4px; color: #bbb; }
 
 .banner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px; min-height: 130px; padding: 14px 20px; border: 1px solid #fff; background: #222; }
 .banner > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

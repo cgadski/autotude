@@ -275,7 +275,7 @@ function everyFrame(now) {
 			view.side = camera === 'chase' ? match.person(followed, tick)?.team : undefined;
 			if (!ended) view.draw(followed);
 			fillWindows();
-			sound.update(match, view.scene.index, camera === 'chase' ? followed : null, playing && speed <= 2);
+			sound.update(match, view.scene.index, camera === 'chase' ? followed : null, playing && speed <= 2, ears());
 		} catch (error) {
 			giveUp(error);
 		}
@@ -301,13 +301,18 @@ function follow(id) {
 	setCamera('chase');
 }
 
-// as much of the map as the game shows
 // 1 in a link: as much as the game's window of 1280 x 720 shows, as in autotude's viewer
 const linkZoom = () => Math.min(view.width / 1280, view.height / 720);
 // 100% on the zoom button, the same for every match
 const fullZoom = () => Math.max(view.width / 1280, view.height / 720, 0.5);
 // what the players of this match saw: a server can show more of the map
 const normalZoom = () => fullZoom() / match.viewSizeAt(tick);
+
+// zooming out doesn't let you hear more than the game's window does; with the whole map in sight you hear what is around the ball
+const ears = () => {
+	const { x, y } = (camera === 'map' && view.ball()) || view.camera;
+	return { x, y, zoom: Math.max(view.camera.zoom, normalZoom()) };
+};
 
 function moveCamera(passed) {
 	const pushed = (900 * passed) / 1000 / view.camera.zoom;
@@ -595,7 +600,7 @@ function showBackdrop() {
 	$('swatchName').textContent = view.flat ? known?.[1] ?? flat.toUpperCase() : '';
 }
 
-// everything, only the names and bars at the planes, or only the match; Escape, a click on the match or the button that shows when the mouse moves brings all of it back
+// 0 everything, 1 only names and bars, 2 only the match
 let level = 0;
 function setLevel(value) {
 	level = value;
@@ -913,7 +918,12 @@ $('player').addEventListener('click', event => event.target.closest('#pick') || 
 // --- files ---
 
 $('open').onclick = () => $('file').click();
-$('file').onchange = () => $('file').files[0] && openFile($('file').files[0]);
+$('file').onchange = () => {
+	const [file] = $('file').files;
+	// so that the same file can be picked again
+	$('file').value = '';
+	if (file) openFile(file);
+};
 addEventListener('dragover', event => {
 	event.preventDefault();
 	$('drop').hidden = false;

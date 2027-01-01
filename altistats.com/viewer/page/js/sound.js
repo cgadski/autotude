@@ -25,6 +25,8 @@ const WARP = 'planes/miranda/teleport_activated';
 const AFTERBURNER = 'planes/afterburner';
 const AWARD = 'experience_system/challenge_xp/award_winner_shown';
 const EXPLOSIONS = new Set([DEATH, ...Object.values(END)]);
+// a repair drone gives less at a time, and makes no sound
+const HEALTH_PACK = 30;
 const FALLOFF = 400;
 const AT_ONCE = 4;
 const MOST_MOMENTS = 6;
@@ -65,15 +67,16 @@ export class Sound {
 		this.heard = -1;
 	}
 
-	// call for every frame; after a jump in time nothing of what was skipped is heard
-	update(match, index, followed, running) {
+	// call for every frame; after a jump in time nothing of what was skipped is heard. The ears are a place and a zoom
+	update(match, index, followed, running, ears) {
+		this.ears = ears;
 		if (!this.volume) return;
 		if (!running) {
 			this.quiet();
 			return;
 		}
 		if (this.heard >= 0 && index > this.heard && index - this.heard <= MOST_MOMENTS) {
-			for (const event of soundsBetween(match, this.heard, index)) this.play(event);
+			for (const event of soundsBetween(match, this.heard, index, followed)) this.play(event);
 		}
 		this.heard = index;
 		const plane = [...match.objects(index).values()].find(object => isPlane(object) && object.owner === followed);
@@ -83,13 +86,13 @@ export class Sound {
 		if (plane?.afterburner) this.loop(AFTERBURNER, 0.35, 1);
 	}
 
-	// as loud as in the game: full in sight, then fading out over 400 units; explosions also fade towards the edge
+	// as loud as in the game: full in its window, then fading out over 400 units; explosions also fade towards the edge
 	gainAt({ name, x, y, gain }) {
 		if (x === undefined) return gain;
-		const { camera, width, height } = this.view;
-		const beside = Math.max(0, Math.abs(x - camera.x) - width / camera.zoom / 2);
-		const above = Math.max(0, Math.abs(y - camera.y) - height / camera.zoom / 2);
-		const far = Math.hypot(x - camera.x, y - camera.y);
+		const { ears } = this, { width, height } = this.view;
+		const beside = Math.max(0, Math.abs(x - ears.x) - width / ears.zoom / 2);
+		const above = Math.max(0, Math.abs(y - ears.y) - height / ears.zoom / 2);
+		const far = Math.hypot(x - ears.x, y - ears.y);
 		const distance = EXPLOSIONS.has(name) ? 1 - 0.5 * part(far, 100, 700) : 0.9 - 0.17 * part(far, 80, 700);
 		return gain * distance * (1 - part(Math.hypot(beside, above), 0, FALLOFF));
 	}
@@ -106,7 +109,7 @@ export class Sound {
 		if (!buffer || gain < 0.02 || count >= AT_ONCE) return;
 		const source = new AudioBufferSourceNode(this.context, { buffer });
 		const loudness = new GainNode(this.context, { gain: gain * 0.6 });
-		const side = event.x === undefined ? 0 : (event.x - this.view.camera.x) / (this.view.width / this.view.camera.zoom);
+		const side = event.x === undefined ? 0 : (event.x - this.ears.x) / (this.view.width / this.ears.zoom);
 		const pan = new StereoPannerNode(this.context, { pan: Math.min(0.7, Math.max(-0.7, side)) });
 		source.connect(loudness).connect(pan).connect(this.output);
 		source.onended = () => this.playing.set(event.name, this.playing.get(event.name) - 1);
@@ -132,8 +135,8 @@ export class Sound {
 	}
 }
 
-// what can be heard after one moment, up to and including another
-export function soundsBetween(match, from, to) {
+// what can be heard after one moment, up to and including another; as in the game, only the followed player's own pickups and healing
+export function soundsBetween(match, from, to, followed = null) {
 	const sounds = [];
 	for (let index = from + 1; index <= to; index++) {
 		const before = match.objects(index - 1);
@@ -145,9 +148,10 @@ export function soundsBetween(match, from, to) {
 			if (!last) {
 				if (FIRE[object.type]) add(FIRE[object.type], object, object.charge === undefined ? 1 : 0.5 + object.charge / 2000);
 			} else if (isPlane(object)) {
-				if (object.powerup !== undefined && last.powerup === undefined) add(object.powerup === BALL ? BALL_PICKUP : PICKUP, object);
+				const own = object.owner === followed;
+				if (own && object.powerup !== undefined && last.powerup === undefined) add(object.powerup === BALL ? BALL_PICKUP : PICKUP, object);
 				if (object.powerup === undefined && last.powerup === BALL) add(BALL_FIRE, object);
-				if (object.healing && !last.healing) add(HEAL, object);
+				if (own && (object.healing ?? 0) - (last.healing ?? 0) > HEALTH_PACK) add(HEAL, object);
 				if (object.emp && !last.emp) add(EMP, object);
 				if (PLANES[object.type] === 'miranda' && Math.hypot(object.x - last.x, object.y - last.y) > 100) add(WARP, object);
 			} else if (object.type === BALL) {

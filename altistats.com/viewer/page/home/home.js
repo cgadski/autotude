@@ -15,7 +15,6 @@ let shown = null;
 let drawing = 0;
 // how far down each page was when it was left
 const places = new Map();
-let refresh = null;
 // what the list next to a replay shows: the last list that was looked at
 let list = {};
 
@@ -243,7 +242,7 @@ function serverPart() {
 		}
 	};
 	fill();
-	refresh = setInterval(() => document.hidden || $('start').hidden || fill(), 60e3);
+	const refresh = setInterval(() => (now.isConnected ? document.hidden || $('start').hidden || fill() : clearInterval(refresh)), 60e3);
 	return [head('Servers', 'players now'), now, head('Players Online', 'last 3 days'), chart];
 }
 
@@ -252,7 +251,7 @@ const pages = {
 		const data = await totals(), [latest, times] = await Promise.all([games(data.seasons[0]), recent().catch(() => [])]);
 		const few = latest.slice(0, Math.max(14, Math.floor((innerHeight - 270) / 40)));
 		document.title = 'Altistats';
-		return ['Altistats', box('two', box('', ...best(latest), head('Latest Games', few[0] ? dayName(few[0].day) : '', link({ p: 'games' }, { className: 'button right' }, 'All Games')), make('ol', { className: 'games brief' }, ...few.map(game => gameRow(game, {})))),
+		return ['Altistats', box('two', box('', ...best(latest), head('Latest Games', few[0] ? dayName(few[0].day) : '', link({ p: 'games' }, { className: 'button right' }, 'All Games')), make('ol', { className: 'games brief' }, ...few.flatMap((game, i) => [i && game.day !== few[i - 1].day ? make('li', { className: 'day' }, dayName(game.day)) : '', gameRow(game, {})]))),
 			box('', ...serverPart(), head('Ladder Times', 'last 3 months'), ladderTimes(times)))];
 	},
 	async games(query) {
@@ -463,10 +462,9 @@ async function show(way) {
 export async function draw() {
 	const query = new URLSearchParams(location.search), page = pages[query.get('p')] ? query.get('p') : 'home', turn = ++drawing;
 	for (const item of document.querySelectorAll('#start nav a')) item.dataset.page === (page === 'game' ? 'games' : page) ? item.setAttribute('aria-current', 'page') : item.removeAttribute('aria-current');
-	if (shown === location.search) return;
+	if (shown === location.search) return $('home').classList.remove('busy');
 	$('home').classList.add('busy');
 	try {
-		clearInterval(refresh);
 		const [title, ...parts] = await pages[page](query);
 		if (turn !== drawing) return;
 		$('startTitle').textContent = title;

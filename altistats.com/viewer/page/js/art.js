@@ -139,6 +139,7 @@ const sheets = new Map();
 function sheet(name) {
 	if (!sheets.has(name)) {
 		sheets.set(name, Promise.all([picture(`art/${name}.webp`), json(`art/${name}.json`)]).then(([image, places]) => new Sheet(name, image, places)));
+		sheets.get(name).catch(() => sheets.delete(name));
 	}
 	return sheets.get(name);
 }
