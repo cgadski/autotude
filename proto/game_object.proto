@@ -147,6 +147,12 @@ message GameObject {
     optional uint32 controls = 48; // left + right << 1 + up << 2 + down << 3 + primary << 4 + secondary << 5 + powerup << 6 (same order as Controls enum in Plane.java)
     optional ObjectType powerup = 49;
 
+    // ## Where the server put the plane, on its first tick and when an update for it arrived.
+    // position_x etc. are the recorder's guess, which slides or jumps there.
+    optional uint32 server_position_x = 64; // half-pixels
+    optional uint32 server_position_y = 65;
+    optional uint32 server_angle = 66; // 1/10 degrees
+
     optional Perk red_perk = 50;
     optional Perk blue_perk = 51;
     optional Perk green_perk = 52;

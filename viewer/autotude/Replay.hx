@@ -165,5 +165,6 @@ class Replay {
 		if (mapGeometry == null || mapName == null) {
 			throw "No map load event found in replay";
 		}
+		SmoothPaths.apply(updates, ticks, mapGeometry.maxX);
 	}
 }
