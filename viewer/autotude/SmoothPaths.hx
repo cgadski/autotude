@@ -27,6 +27,8 @@ class SmoothPaths {
 				if (o.type == null || o.type > ObjectType.MIRANDA)
 					continue;
 				final path = paths[o.uid] ?? [];
+				if (path.length > 0 && path[path.length - 1].tick == ticks[i])
+					continue;
 				path.push({tick: ticks[i], plane: o, update: updates[i]});
 				paths[o.uid] = path;
 			}
