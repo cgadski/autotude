@@ -46,12 +46,6 @@ label { display: flex; align-items: center; cursor: pointer; }
 #start .window { min-width: 0; height: 100vh; }
 #start .content { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px; overflow: auto; }
 #problem { color: var(--yellow); }
-#matches table { width: 100%; border-collapse: collapse; }
-#matches th { font-weight: 400; text-align: left; border-bottom: 2px solid #fff; padding: 4px 8px; }
-#matches td { padding: 7px 8px; vertical-align: top; }
-#matches tr[tabindex]:hover, #matches tr[tabindex]:focus-visible { background: rgb(255 255 255 / .3); outline: none; cursor: pointer; }
-#matches .names { color: #ccc; font-size: 15px; }
-#matches .score { font: 700 21px/1 "Blambot Casual", sans-serif; white-space: nowrap; }
 
 #player { --chat: min(330px, 45%); position: fixed; inset: 0; overflow: hidden; user-select: none; }
 #screen { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
@@ -260,10 +254,6 @@ kbd { font: 14px/20px Arial, Helvetica, sans-serif; min-width: 24px; padding: 0 
 	#kills { top: 56px; }
 	#score { font-size: 24px; gap: 14px; }
 	#score small { font-size: 14px; }
-	#matches th:nth-child(4) { display: none; }
-	#matches tr { display: grid; grid-template-columns: 1fr 70px 60px 90px; }
-	#matches th:first-child, #matches th { border-bottom: 1px solid #fff; }
-	#matches td.names { grid-column: 1 / -1; order: 9; padding-top: 0; font-size: 13px; }
 	#kills, #latest { font-size: 13px; line-height: 16px; }
 	#start nav button { padding: 0 16px; background-image: none !important; }
 	#people .person { grid-template-columns: 28px 1fr; grid-auto-columns: 24px; }

@@ -93,7 +93,7 @@ export class Paint {
 		context.strokeStyle = colour;
 		context.lineWidth = 1;
 		context.beginPath();
-		for (const side of [-24, 24]) this.lightning(16, -12 * cos(plane.spin) - side * sin(-plane.spin), front.x, front.y, 6, 1, tick * 3 + side);
+		for (const side of [-24, 24]) this.lightning([16, -12 * cos(plane.spin) - side * sin(-plane.spin)], [front.x, front.y], 6, 1, tick * 3 + side);
 		context.stroke();
 		if (!laser) this.picture(common, 'chargeBall', { ...front, turn: random(Math.floor(tick) + plane.id, 0, 360), wide: mix(0.8, 1.2, wave(tick, 7.5)) * chargeSize(charge), tint: charge < 1 ? colour : undefined });
 	}
@@ -113,7 +113,7 @@ export class Paint {
 				context.strokeStyle = colour;
 				context.globalAlpha = layer ? 0.6 : 1;
 				context.beginPath();
-				this.lightning(from[0], from[1], -from[0], -from[1], radius / 2, 3, Math.floor(this.view.tick) * 13 + i + plane.id);
+				this.lightning(from, from.map(way => -way), radius / 2, 3, Math.floor(this.view.tick) * 13 + i + plane.id);
 				context.stroke();
 			});
 		}
@@ -121,16 +121,16 @@ export class Paint {
 	}
 
 	// the zigzag the game draws for electricity, as part of a path that has begun
-	lightning(x1, y1, x2, y2, aside, detail, seed) {
-		if (aside < detail) {
-			this.context.moveTo(x1, -y1);
-			this.context.lineTo(x2, -y2);
-			return;
+	lightning(from, to, aside, detail, seed) {
+		let points = [from, to];
+		for (; aside >= detail; aside /= 2) {
+			points = points.flatMap(([x, y], i) => {
+				if (!i) return [[x, y]];
+				const [lastX, lastY] = points[i - 1], own = seed + points.length * 101 + i * 2;
+				return [[(x + lastX) / 2 + random(own, -aside, aside), (y + lastY) / 2 + random(own + 1, -aside, aside)], [x, y]];
+			});
 		}
-		const x = (x1 + x2) / 2 + random(seed * 3 + 1, -aside, aside);
-		const y = (y1 + y2) / 2 + random(seed * 3 + 2, -aside, aside);
-		this.lightning(x1, y1, x, y, aside / 2, detail, seed * 2 + 5);
-		this.lightning(x2, y2, x, y, aside / 2, detail, seed * 2 + 6);
+		points.forEach(([x, y], i) => (i ? this.context.lineTo(x, -y) : this.context.moveTo(x, -y)));
 	}
 
 	protected(plane, age) {
@@ -454,9 +454,9 @@ export class Paint {
 			context.lineWidth = 1.5;
 			context.beginPath();
 			const seed = Math.floor(view.tick) * 5 + effect.seed;
-			this.lightning(0, 0, length + radius, 0, 25, 10, seed);
-			this.lightning(0, 0, length + radius / 2, radius / 4, 25, 10, seed + 1);
-			this.lightning(0, 0, length + radius / 2, -radius / 4, 25, 10, seed + 2);
+			this.lightning([0, 0], [length + radius, 0], 25, 10, seed);
+			this.lightning([0, 0], [length + radius / 2, radius / 4], 25, 10, seed + 1);
+			this.lightning([0, 0], [length + radius / 2, -radius / 4], 25, 10, seed + 2);
 			context.stroke();
 		});
 	}

@@ -1,4 +1,4 @@
-// The games and the players' totals that server/make-data.py writes, and the stats worked out from them.
+// The games and the players' totals that make-data.py writes, and the stats worked out from them.
 const FRESH_MS = 3 * 60e3;
 const HOUR = 30 * 3600;
 export const PLANES = ['Loopy', 'Bomber', 'Whale', 'Biplane', 'Miranda'];
@@ -36,12 +36,8 @@ export const totals = () => fresh('data/totals.json', ({ seasons, games, months,
 }));
 
 const dayOf = start => new Date(start * 1000).toLocaleDateString('sv');
-const gamesOf = async season => {
-	const { players } = await totals();
-	const name = who => players[who]?.name ?? String(who);
-	return fresh(`data/games-${season}.json`, games => games.map(([stem, map, start, ticks, left, right, winner, red, blue]) =>
-		({ stem, map, start, ticks, left, right, winner, red: red.map(name), blue: blue.map(name), day: dayOf(start) })));
-};
+const gamesOf = season => fresh(`data/games-${season}.json`, games => games.map(([stem, map, start, ticks, left, right, winner, red, blue]) =>
+	({ stem, map, start, ticks, left, right, winner, red, blue, day: dayOf(start) })));
 // one game for its page; null when its numbers are not there yet
 export const oneGame = stem => fresh(`data/game/${encodeURIComponent(stem)}.json`, ({ points: [left, right], players, parts, kills, chat, ...game }) => ({
 	...game, left, right, kills,
@@ -74,7 +70,7 @@ const hours = ticks => (ticks / HOUR).toFixed(1) + 'h';
 const count = (value, mood) => [value.toLocaleString(), mood];
 const fixed = digits => value => value.toFixed(digits);
 const percent = value => Math.round(value * 100) + '%';
-// the least that a rank needs is as on the old site; wide: all seasons together
+// enough: for a rank; wide: all seasons together
 const anHour = sums => sums.alive >= HOUR;
 export const STATS = [
 	{ key: 'kill', name: 'Time per Kill', low: true, value: s => s.alive / s.kills / 30, show: v => v.toFixed(1) + 's', about: s => [count(s.kills, 'good'), ' in ' + hours(s.alive)], enough: s => anHour(s) && s.kills > 0 },

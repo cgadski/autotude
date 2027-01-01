@@ -224,18 +224,6 @@ function describeGoal(goal) {
 	return `${timeOf(goal.tick)}  ${scorer?.name ?? teamOf(goal.team).name} scored${helpers.length ? `, assist ${helpers.map(person => person.name).join(', ')}` : ''}  ${Object.values(goal.points).join(' - ')}`;
 }
 
-async function listMatches() {
-	const response = await fetch(REPLAYS + 'index.json');
-	if (!response.ok) return;
-	const rows = (await response.json()).map(entry => {
-		const go = () => (location.href = '?f=' + encodeURIComponent(entry.file));
-		const points = Object.entries(entry.points ?? {}).flatMap(([team, value], i) => [i ? '  ' : '', make('span', { style: `color:${teamOf(team).colour}` }, String(value))]);
-		return make('tr', { tabIndex: 0, onclick: go, onkeydown: event => event.key === 'Enter' && go() }, make('td', {}, entry.map), make('td', { className: 'score' }, ...points), make('td', {}, clock(entry.seconds)),
-			make('td', { className: 'names' }, entry.players.join(', ')), make('td', {}, new Date(entry.date).toLocaleDateString()));
-	});
-	$('matches').replaceChildren(make('table', {}, make('tr', {}, ...['Map', 'Score', 'Length', 'Players', 'Date'].map(title => make('th', {}, title))), ...rows));
-}
-
 // --- time ---
 
 function setPlaying(on) {
@@ -949,14 +937,12 @@ function lookThere() {
 	if (number('zoom') !== null) view.camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, number('zoom') * linkZoom()));
 }
 const number = name => (Number.isFinite(parseFloat(address.get(name))) ? parseFloat(address.get(name)) : null);
-// f and t (in ticks) as in autotude's links; match and t in seconds as in the first version of this page
+// f and t (in ticks) as in the links of the old viewer
 if (address.has('f')) openLink(address.get('f'), number('t')).then(() => source === address.get('f') && lookThere());
-else if (address.has('match')) openLink(address.get('match'), number('t') && number('t') * TICKS);
 if (HOME) {
 	home = await import(HOME);
 	home.start({ make, close, source: () => source, open: openLink });
 	for (const button of document.querySelectorAll('.games[aria-pressed]')) button.onclick = () => pick($('pick').hidden);
 	$('pick').querySelector('.close').onclick = () => pick(false);
 }
-if ($('matches')) listMatches().catch(error => console.warn('No list of matches', error));
 requestAnimationFrame(everyFrame);

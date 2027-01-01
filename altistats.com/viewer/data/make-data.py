@@ -151,7 +151,6 @@ def main(database, folder):
         FROM last_played l JOIN handles h USING (handle_key) LEFT JOIN handle_nicks n USING (handle_key)
         ORDER BY l.last_played DESC, h.handle""").fetchall()
     number = {key: index for index, (key, *_) in enumerate(players)}
-    by_name = {handle: index for index, (_, handle, *_) in enumerate(players)}
 
     months = [row[0] for row in db.execute("SELECT DISTINCT time_bin FROM temp.season ORDER BY time_bin DESC")]
     totals = {}
@@ -176,7 +175,7 @@ def main(database, folder):
                 WHERE season = ? ORDER BY started_at DESC""", (season,)):
             sides = json.loads(teams) if teams else {}
             games.append([stem, name, start, ticks, left, right, winner,
-                          *([by_name.get(handle, handle) for handle in sides.get(side, [])] for side in ("3", "4"))])
+                          sides.get("3", []), sides.get("4", [])])
         counts.append(len(games))
         written += write(folder, f"games-{index}.json", games)
     written += write(folder, "recent.json", db.execute("""

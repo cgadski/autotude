@@ -1,2 +1,2 @@
 # The games, players and stats for the home page of /viewer/. Remove this file to stop it.
-*/5 * * * * root nice -n 19 python3 /root/viewer-data/make-data.py /root/stats_db/stats.db /root/viewer/data > /root/viewer-data/last.log 2>&1
+*/5 * * * * root flock -n /root/viewer-data/lock nice -n 19 python3 /root/viewer-data/make-data.py /root/stats_db/stats.db /root/viewer/data > /root/viewer-data/last.log 2>&1
