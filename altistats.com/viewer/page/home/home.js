@@ -1,7 +1,7 @@
 // The home page on altistats.com: games, players and their stats around the viewer. main.js starts it.
-import { around, games, oneGame, planesByMonth, PLANES, ranking, recent, servers, STATS, sumsOf, totals } from './data.js';
+import { around, byMonth, games, HOUR, latestGames, oneGame, PLANES, ranking, recent, servers, STATS, sumsOf, totals } from './data.js';
 import { choice as colourChoice, onColours, seen, teamOf } from '../js/colours.js';
-import { hideTip, ladderTimes, online, spread } from './charts.js';
+import { hideTip, ladderTimes, online, overTime, scale, strip } from './charts.js';
 
 const $ = id => document.getElementById(id);
 const AT_ONCE = 60;
@@ -30,6 +30,8 @@ const monthName = month => new Date(month + '-15T12:00').toLocaleDateString('en'
 const games1 = count => `${number(count)} ${count === 1 ? 'game' : 'games'}`;
 const mapName = name => name.replace(/^ball_4?/, '').replace(/^./, letter => letter.toUpperCase());
 const playersOf = game => [...game.red, ...game.blue];
+const planeOf = (game, name) => { const flown = (game.red.includes(name) ? game.redPlanes?.[game.red.indexOf(name)] : game.bluePlanes?.[game.blue.indexOf(name)]) ?? '-'; return flown === '-' ? null : Number(flown); };
+const flewPlane = (game, { flier, plane }, names) => !names.includes(flier) || plane === null || planeOf(game, flier) === plane;
 const wonBy = (game, name) => (game.winner === 3 ? game.red : game.winner === 4 ? game.blue : []).includes(name);
 function ago(start) {
 	const hours = Math.max(0, Date.now() / 1000 - start) / 3600;
@@ -43,7 +45,16 @@ function address(values) {
 }
 const pageOf = stem => ({ p: 'game', game: stem });
 const link = (values, props, ...children) => make('a', { href: address(values), ...props }, ...children);
-const tab = (values, on, label) => link(values, { className: 'button', 'aria-pressed': on }, label);
+// a link that is a choice on the same page
+const chooses = values => event => {
+	if (opensElsewhere(event)) return;
+	event.preventDefault();
+	go(address(values), true);
+};
+const tab = (values, on, label) => link(values, { className: 'tab', 'aria-current': on }, label);
+// one of a few, all of them in sight: [values for the address, name, number behind it, chosen]
+const picks = (label, rows) => make('div', { className: 'picks', role: 'group', 'aria-label': label }, ...rows.map(([values, name, count, on]) => link(values, { onclick: chooses(values), 'aria-current': on }, name, count === undefined ? null : make('small', {}, number(count)))));
+const chip = (name, off) => make('button', { className: 'chip', title: 'Remove', onclick: off }, name);
 const head = (title, small, ...more) => make('div', { className: 'head' }, make('h2', {}, title), small ? make('small', {}, small) : null, ...more);
 const box = (className, ...children) => make('div', { className }, ...children);
 // groups: [label, [[value, name], ...]], without a label for the first ones
@@ -66,28 +77,44 @@ function gameRow(game, { names = [], now, replay }) {
 		link(replay ? watch(game.stem) : pageOf(game.stem), { className: 'over', 'aria-label': `${replay ? 'Watch ' : ''}${mapName(game.map)}, ${game.left} to ${game.right}, ${playersOf(game).join(', ')}` }),
 		picture(game), make('span', { className: 'map' }, mapName(game.map)), team(game, 'red', names), points(game), team(game, 'blue', names),
 		make('span', { className: 'long' }, clock(game.ticks)),
-		make('span', { className: 'when' }, names.length === 1 ? (wonBy(game, names[0]) ? 'Won' : 'Lost') : timeOf(game.start)),
+		make('span', { className: 'when' }, names.length === 1 ? result(game, names[0]) : timeOf(game.start)),
 		link(watch(game.stem), { className: 'button play' }, 'Watch'));
 }
 
-// a part per day; more days follow when the end comes into view
+const result = (game, name) => (wonBy(game, name) ? 'Won' : game.left === game.right ? 'Draw' : 'Lost');
+// a part per day; more days follow when the end comes into view. Next to a replay it starts near the game that plays
 function gameList(found, options = {}) {
 	const { names = [], now } = options, element = box('days'), end = box('more');
 	const year = new Date().getFullYear();
-	let next = 0;
-	const more = until => {
+	const dayStart = i => found.findIndex(({ day }) => day === found[i].day);
+	let first = found.length ? dayStart(Math.max(0, found.findIndex(game => game.stem === now) - 20)) : 0, next = first;
+	const partsOf = (from, until) => {
 		const parts = [];
-		while (next < found.length && next < until) {
-			const { day } = found[next], from = next;
-			while (next < found.length && found[next].day === day) next++;
-			const played = found.slice(from, next);
+		while (from < until) {
+			const { day } = found[from], start = from;
+			while (from < found.length && found[from].day === day) from++;
+			const played = found.slice(start, from);
 			parts.push(head(dayName(day, !day.startsWith(year)), games1(played.length) + (names.length === 1 ? `, ${played.filter(game => wonBy(game, names[0])).length} won` : '')), make('ol', { className: 'games' }, ...played.map(game => gameRow(game, options))));
 		}
+		return [parts, from];
+	};
+	const more = until => {
+		const [parts, to] = partsOf(next, Math.min(until, found.length));
+		next = to;
 		end.before(...parts);
 		if (next >= found.length) end.remove();
 	};
+	if (first) {
+		const newer = make('button', { onclick: () => {
+			const until = first;
+			first = dayStart(Math.max(0, first - AT_ONCE));
+			newer.after(...partsOf(first, until)[0]);
+			if (!first) newer.remove();
+		} }, 'Newer Games');
+		element.append(newer);
+	}
 	element.append(end);
-	more(Math.max(AT_ONCE, found.findIndex(game => game.stem === now) + 20));
+	more(first + AT_ONCE);
 	if (!found.length) element.append(make('p', { className: 'quiet' }, 'No games found.'));
 	else if (next < found.length) new IntersectionObserver(seen => seen.some(({ isIntersecting }) => isIntersecting) && more(next + AT_ONCE)).observe(end);
 	return element;
@@ -119,54 +146,70 @@ function playerSearch(data, label, without, pick) {
 	return box('search', input, found);
 }
 
-const seasonChoices = (data, all) => [['', [...(all ? [['all', all]] : []), ...data.seasons.filter(({ name }) => name.startsWith('Season')).map(({ key, name }) => [key, name])]], ['Cups', data.seasons.filter(({ name }) => !name.startsWith('Season')).map(({ key, name }) => [key, name])]];
+const seasonChoices = data => [['', [['all', 'All Seasons'], ...data.seasons.filter(({ name }) => name.startsWith('Season')).map(({ key, name }) => [key, name])]], ['Cups', data.seasons.filter(({ name }) => !name.startsWith('Season')).map(({ key, name }) => [key, name])]];
 const seasonOf = (data, key) => data.seasons.find(season => season.key === key) ?? null;
-const MONTH = /^\d{4}-\d{2}$/;
 
+const planeFrom = query => (PLANES[query.get('plane')] ? Number(query.get('plane')) : null);
 // reads what a list should show from an address
 function listFrom(query, data) {
 	const key = query.get('season');
-	return { season: key === 'all' ? 'all' : (seasonOf(data, key) ?? data.seasons[0]).key, map: query.get('map'), month: query.get('month'), day: query.get('day'), with: query.getAll('with') };
+	return { season: seasonOf(data, key)?.key ?? 'all', plane: planeFrom(query), map: query.get('map'), month: query.get('month'), day: query.get('day'), with: query.getAll('with') };
 }
 
-// the choices above a list and the games they leave; change gets the new choices
+// the choices above a list and the games they leave; change gets the new choices. fixed: the player whose page this is
 async function listOf(state, change, { fixed, now, replay } = {}) {
-	const data = await totals(), all = await games(state.season === 'all' ? null : seasonOf(data, state.season) ?? data.seasons[0]);
+	const data = await totals(), season = seasonOf(data, state.season), all = await games(replay ? season : null);
 	const names = fixed ? [fixed, ...state.with] : state.with;
 	const maps = [...new Set(all.map(({ map }) => map))].sort();
-	const some = all.filter(game => (!state.map || game.map === state.map) && names.every(name => playersOf(game).includes(name)));
+	const anySeason = all.filter(game => (!state.map || game.map === state.map) && names.every(name => playersOf(game).includes(name)) && flewPlane(game, state, names));
+	const some = season ? anySeason.filter(game => game.season === season.index) : anySeason;
 	const found = some.filter(({ day }) => (state.day ? day === state.day : !state.month || day.startsWith(state.month)));
 	const set = values => change({ ...state, ...values });
 	const filters = box('filters',
-		choice('Season', state.season, seasonChoices(data, 'All Seasons'), season => set({ season, month: null, day: null, map: null })),
+		replay ? choice('Season', state.season, seasonChoices(data), season => set({ season, map: null })) : null,
 		choice('Map', state.map ?? '', [['', [['', 'Any Map'], ...maps.map(map => [map, mapName(map)])]]], map => set({ map })),
-		...state.with.map(name => make('button', { className: 'chip', title: 'Remove', onclick: () => set({ with: state.with.filter(other => other !== name) }) }, name)),
-		state.day || state.month ? make('button', { className: 'chip', title: 'Remove', onclick: () => set({ month: null, day: null }) }, state.day ? dayName(state.day) : monthName(state.month)) : null,
+		replay && state.plane !== null && names.includes(state.flier) ? chip(PLANES[state.plane], () => set({ plane: null })) : null,
+		...state.with.map(name => chip(name, () => set({ with: state.with.filter(other => other !== name) }))),
+		state.day || state.month ? chip(state.day ? dayName(state.day) : monthName(state.month), () => set({ month: null, day: null })) : null,
 		playerSearch(data, names.length ? 'Add a player' : 'Find a player', names, name => set({ with: [...state.with, name] })));
-	return { filters, some, found, names, set, list: gameList(found, { names, now, replay }) };
+	return { data, filters, anySeason, some, found, names, set, list: gameList(found, { names, now, replay }) };
 }
 
-function calendar(some, state, set) {
-	const months = [...new Set(some.map(({ day }) => day.slice(0, 7)))], month = state.month ?? state.day?.slice(0, 7) ?? months[0] ?? new Date().toISOString().slice(0, 7);
+// the arrows only turn the pages of the calendar; its name and its days choose what is in the list
+function calendar(some, state, set, month = state.month ?? state.day?.slice(0, 7) ?? some[0]?.day.slice(0, 7) ?? new Date().toISOString().slice(0, 7), open = !matchMedia('(max-width: 800px)').matches) {
 	const counts = new Map();
 	for (const { day } of some) counts.set(day, (counts.get(day) ?? 0) + 1);
-	const first = new Date(month + '-01T12:00'), long = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), most = Math.max(...counts.values(), 1);
+	const months = [...new Set(some.map(({ day }) => day.slice(0, 7)))], first = new Date(month + '-01T12:00'), long = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), most = Math.max(...counts.values(), 1);
 	const days = Array.from({ length: long }, (_, i) => {
 		const day = `${month}-${String(i + 1).padStart(2, '0')}`, played = counts.get(day);
-		const cell = make('button', { disabled: !played, 'aria-pressed': day === state.day, title: played ? `${dayName(day)}: ${games1(played)}` : '', onclick: () => set(day === state.day ? { day: null } : { day, month }) }, i + 1, played ? make('i', {}, played) : null);
+		const cell = make('button', { disabled: !played, 'aria-pressed': day === state.day, title: played ? `${dayName(day)}: ${games1(played)}` : '', onclick: () => set(day === state.day ? { day: null } : { day, month: null }) }, i + 1, played ? make('i', {}, played) : null);
 		cell.style.setProperty('--much', 0.1 + (0.4 * (played ?? 0)) / most);
 		return cell;
 	});
-	const played = [...counts].filter(([day]) => day.startsWith(month)).reduce((sum, [, count]) => sum + count, 0);
-	return make('details', { className: 'calendar', open: !matchMedia('(max-width: 800px)').matches }, make('summary', {}, 'Calendar'),
-		box('month', choice('Month', month, [['', (months.includes(month) ? months : [month, ...months]).map(key => [key, monthName(key)])]], key => set({ month: key, day: null })), played === some.length ? null : make('small', {}, games1(played))),
+	const turn = (to, name, sign) => make('button', { className: 'turn', disabled: !to, title: to ? monthName(to) : '', 'aria-label': name, onclick: () => {
+		const other = calendar(some, state, set, to, true);
+		element.replaceWith(other);
+		const same = other.querySelector(`[aria-label="${name}"]`);
+		(same.disabled ? other.querySelector('.name') : same).focus();
+	} }, sign);
+	const element = make('details', { className: 'calendar', open }, make('summary', {}, 'Calendar'),
+		box('month', turn(months.find(other => other < month), 'Earlier', '\u25c0'),
+			make('button', { className: 'name', title: 'Show this month', 'aria-pressed': state.month === month, onclick: () => set({ month: state.month === month ? null : month, day: null }) }, monthName(month)),
+			turn(months.findLast(other => other > month), 'Later', '\u25b6')),
 		box('grid', ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(name => make('span', {}, name)), ...Array.from({ length: first.getDay() }, () => make('span')), ...days));
+	return element;
 }
 
-async function gamesWith(state, change, options) {
-	const { filters, some, found, names, set, list: days } = await listOf(state, change, options);
+const seasonPicks = (data, chosen, values, all, counts) => picks('Season', [[values(null), all, counts?.reduce((sum, count) => sum + count, 0), !chosen], ...data.seasons.filter(season => !counts || counts[season.index] || season === chosen).map(season => [values(season.key), season.name, counts?.[season.index], season === chosen])]);
+const planePicks = (chosen, values) => picks('Plane', [[values(null), 'All Planes', undefined, chosen === null], ...PLANES.map((name, i) => [values(i), name, undefined, i === chosen])]);
+
+// page: what stays in the address
+async function gamesWith(state, page, options = {}) {
+	const { flier, ...chosen } = state, to = values => ({ ...page, ...chosen, ...values }), { data, filters, anySeason, some, found, names, set, list: days } = await listOf(state, values => go(address(to({ ...values, flier: null })), true), options);
 	const won = names.length === 1 && found.length ? `, ${number(found.filter(game => wonBy(game, names[0])).length)} won` : '';
-	return [filters, box('split', box('', calendar(some, state, set), make('p', { className: 'quiet' }, games1(found.length) + won)), days)];
+	const counts = data.seasons.map(({ index }) => anySeason.filter(({ season }) => season === index).length);
+	return [filters, box('split', box('', seasonPicks(data, seasonOf(data, state.season), season => to({ season, month: null, day: null }), 'All Seasons', counts),
+		options.fixed ? planePicks(state.plane, plane => to({ plane })) : null, calendar(some, state, set), make('p', { className: 'quiet' }, games1(found.length) + won)), days)];
 }
 
 // --- the pages ---
@@ -179,7 +222,7 @@ function best(found) {
 		return game && make('li', {}, link(pageOf(game.stem), { className: 'over', 'aria-label': `${title} game` }), picture(game), make('span', { className: 'why' }, title), points(game), make('span', { className: 'map' }, mapName(game.map)));
 	};
 	const sum = game => game.left + game.right;
-	return day ? make('ol', { className: 'best' }, most('Closest', game => sum(game) - 100 * Math.abs(game.left - game.right)), most('Highest Score', sum), most('Longest', game => game.ticks)) : null;
+	return day ? [head(`Best of ${dayName(day)}`), make('ol', { className: 'best' }, most('Closest', game => sum(game) - 100 * Math.abs(game.left - game.right)), most('Highest Score', sum), most('Longest', game => game.ticks))] : [];
 }
 
 function serverPart() {
@@ -207,15 +250,15 @@ function serverPart() {
 const pages = {
 	async home() {
 		const data = await totals(), [latest, times] = await Promise.all([games(data.seasons[0]), recent().catch(() => [])]);
-		const few = latest.slice(0, 14);
+		const few = latest.slice(0, Math.max(14, Math.floor((innerHeight - 270) / 40)));
 		document.title = 'Altistats';
-		return ['Altistats', box('two', box('', best(latest), head('Latest Games', few[0] ? dayName(few[0].day) : '', link({ p: 'games' }, { className: 'button right' }, `All ${games1(data.games).replace('games', 'Games')}`)), make('ol', { className: 'games brief' }, ...few.map(game => gameRow(game, {})))),
+		return ['Altistats', box('two', box('', ...best(latest), head('Latest Games', few[0] ? dayName(few[0].day) : '', link({ p: 'games' }, { className: 'button right' }, 'All Games')), make('ol', { className: 'games brief' }, ...few.map(game => gameRow(game, {})))),
 			box('', ...serverPart(), head('Ladder Times', 'last 3 months'), ladderTimes(times)))];
 	},
 	async games(query) {
 		list = listFrom(query, await totals());
 		document.title = 'Games - Altistats';
-		return ['Games', ...await gamesWith(list, values => go(address({ p: 'games', ...values }), true))];
+		return ['Games', ...await gamesWith(list, { p: 'games' })];
 	},
 	async game(query) {
 		return ['Games', ...await gamePage(await totals(), query.get('game') ?? '')];
@@ -225,8 +268,8 @@ const pages = {
 		if (name) return playerPage(data, name, query);
 		document.title = 'Players - Altistats';
 		const stat = STATS.find(({ key }) => key === query.get('stat'));
-		const time = query.get('time') ?? data.seasons[0].key, plane = query.has('plane') ? Number(query.get('plane')) : null, kept = { p: 'players', time: query.get('time'), plane: query.get('plane') };
-		const tabs = box('tabs', tab({ ...kept, stat: null }, !stat, 'Everyone'), ...STATS.map(({ key, name }) => tab({ ...kept, stat: key }, key === stat?.key, name)));
+		const time = query.get('time') ?? data.seasons[0].key, season = seasonOf(data, time), plane = planeFrom(query), to = values => ({ p: 'players', stat: stat?.key, time: query.get('time'), plane, ...values });
+		const kinds = picks('Stat', [[{ p: 'players' }, 'Everyone', undefined, !stat], ...STATS.map(one => [to({ stat: one.key }), one.name, undefined, one === stat])]);
 		const input = make('input', { type: 'search', placeholder: 'Find a player', 'aria-label': 'Find a player', spellcheck: false });
 		const rows = make('ol', { className: 'rank' });
 		const filterRows = () => {
@@ -238,18 +281,19 @@ const pages = {
 		if (!stat) {
 			rows.classList.add('everyone');
 			rows.append(...data.players.map(player => row(player, make('span', {}, player.name), make('small', {}, player.nicks.filter(nick => nick !== player.name).join(', ')), make('span', { className: 'when' }, ago(player.last)))));
-			return ['Players', tabs, box('filters', input), rows];
+			return ['Players', box('split', box('', kinds), box('', input, rows))];
 		}
-		const season = seasonOf(data, time), month = MONTH.test(time) ? data.months.indexOf(time) : -1;
-		const found = ranking(data, stat, { season: season?.index ?? null, month: month < 0 ? null : month, plane });
-		const [seasons, cups] = seasonChoices(data, 'All Time');
-		const change = values => go(address({ p: 'players', stat: stat.key, time: query.get('time'), plane, ...values }), true);
-		rows.append(...found.map(({ player, sums, value }, i) => row(player, make('span', { className: 'quiet' }, i + 1), make('span', {}, player.name), make('b', {}, stat.show(value)), make('small', {}, ...stat.about(sums).map(mood)))));
-		return ['Players', tabs, box('filters', choice('When', time, [seasons, cups, ['Months', data.months.map(key => [key, monthName(key)])]], time => change({ time })), choice('Plane', String(plane ?? ''), planeChoices, plane => change({ plane })), input),
-			found.length > 2 ? spread(found, stat, player => go(address({ p: 'players', player: player.name }))) : null, found.length ? rows : make('p', { className: 'quiet' }, 'Nobody has played enough for this yet.')];
+		const found = ranking(data, stat, { season: season?.index ?? null, plane }), place = scale(found, stat, 0);
+		rows.append(...found.map(({ player, sums, value }, i) => {
+			const spot = make('span', { className: 'spot' });
+			spot.style.setProperty('--at', place(value));
+			return row(player, make('span', { className: 'quiet' }, i + 1), make('span', {}, player.name), make('b', {}, stat.show(value)), spot, make('small', {}, ...stat.about(sums).map(mood)));
+		}));
+		const words = [season?.name ?? 'All Time', plane === null ? null : PLANES[plane]].filter(Boolean).join(', ');
+		return ['Players', box('split', box('', kinds, seasonPicks(data, season, key => to({ time: key ?? 'all' }), 'All Time'), planePicks(plane, plane => to({ plane }))),
+			box('', head(stat.name, words), input, found.length ? rows : make('p', { className: 'quiet' }, 'Nobody has played enough for this yet.')))];
 	},
 };
-const planeChoices = [['', [['', 'All Planes'], ...PLANES.map((name, i) => [String(i), name])]]];
 
 // a replay starts a little before the moment itself
 const watch = (stem, tick) => ({ f: stem + '.pb', t: tick === undefined ? null : Math.max(0, tick - 60) });
@@ -331,55 +375,48 @@ async function playerPage(data, name, query) {
 	const player = data.players.find(player => player.name === name);
 	if (!player) return ['Players', make('p', { className: 'quiet' }, 'There is no player with this name.')];
 	document.title = `${name} - Altistats`;
-	const view = query.get('view') ?? 'planes', me = { p: 'players', player: name };
-	// the numbers at the top follow the choice of the view: a plane on By Season, a season on the others
-	const bySeason = view === 'seasons', season = bySeason ? null : seasonOf(data, query.get('season')), plane = bySeason && query.get('plane') ? Number(query.get('plane')) : null;
-	const all = sumsOf(data, { season: season?.index ?? null, plane }).get(player.index) ?? { won: 0, played: 0, kills: 0, deaths: 0 };
-	const last = season ? (await games(season)).find(game => playersOf(game).includes(name))?.start : player.last;
-	const flownLast = plane === null ? null : planesByMonth(data, player.index).find(({ planes }) => planes.some(one => one.plane === plane))?.month;
+	const season = seasonOf(data, query.get('season')), plane = planeFrom(query), filter = { season: season?.index ?? null, plane }, inGames = query.get('view') === 'games';
+	const stat = STATS.find(({ key, aside }) => key === query.get('stat') && !aside) ?? STATS.find(({ key }) => key === 'kd');
+	const me = { p: 'players', player: name, view: inGames ? 'games' : null, season: season?.key, plane, stat: query.get('stat') }, sums = sumsOf(data, filter).get(player.index) ?? { won: 0, played: 0, kills: 0, deaths: 0, alive: 0 };
 	const about = (title, ...parts) => make('p', {}, title, make('b', {}, ...parts.map(mood)));
 	const nicks = player.nicks.filter(nick => nick !== name), few = nicks.slice(0, 3).join(', ');
-	const top = box('about', make('h2', {}, name), about('Games', [number(all.won), 'good'], ' won, ', [number(all.played - all.won), 'bad'], ' lost'), about('Kills and Deaths', [number(all.kills), 'good'], ' / ', [number(all.deaths), 'bad']), about('Last Played', plane !== null ? (flownLast ? monthName(flownLast) : '-') : last ? ago(last) : '-'),
+	const top = box('about', make('h2', {}, name), about('Games', [number(sums.won), 'good'], ` won of ${number(sums.played)}`), about('Kills and Deaths', [number(sums.kills), 'good'], ' / ', [number(sums.deaths), 'bad']), about('Time Played', number(Math.round(sums.alive / HOUR)), ' hours'),
 		nicks.length ? make('p', { title: nicks.join(', ') }, nicks.length > 1 ? 'Nicknames' : 'Nickname', nicks.length > 3 ? make('details', {}, make('summary', {}, few, make('small', {}, ` and ${nicks.length - 3} more`)), nicks.slice(3).join(', ')) : make('b', {}, few)) : null);
-	const stats = view === 'planes' || view === 'seasons';
-	const tabs = box('tabs', tab({ ...me, season: season?.key }, stats, 'Stats'), tab({ ...me, view: 'games', season: season?.key }, view === 'games', 'Games'), tab({ ...me, view: 'flown', season: season?.key }, view === 'flown', 'Planes'));
-	const pickSeason = () => choice('Season', season?.key ?? 'all', seasonChoices(data, 'All Time'), season => go(address({ ...me, view: query.get('view'), season: season === 'all' ? null : season }), true));
-	if (view === 'games') {
-		const state = { ...listFrom(query, data), season: query.get('season') ? listFrom(query, data).season : 'all' };
+	const chosen = [season?.name, PLANES[plane]].filter(Boolean).join(', ');
+	const tabs = box('tabs', tab({ ...me, view: null }, !inGames, 'Stats'), tab({ ...me, view: 'games' }, inGames, 'Games'), chosen ? chip(chosen, () => go(address({ ...me, season: null, plane: null }), true)) : null);
+	if (inGames) {
+		const state = { ...listFrom(query, data), flier: name };
 		list = { ...state, with: [name, ...state.with] };
-		return ['Players', top, tabs, ...await gamesWith(state, values => go(address({ ...me, view, ...values }), true), { fixed: name })];
+		return ['Players', top, tabs, ...await gamesWith(state, me, { fixed: name })];
 	}
-	if (view === 'flown') {
-		tabs.append(make('span', { className: 'gap' }), pickSeason());
-		return ['Players', top, tabs, flown(data, player, season?.index)];
-	}
-	tabs.append(make('span', { className: 'gap' }), tab({ ...me, season: season?.key }, !bySeason, 'By Plane'), tab({ ...me, view: 'seasons' }, bySeason, 'By Season'),
-		bySeason ? choice('Plane', String(plane ?? ''), planeChoices, plane => go(address({ ...me, view, plane }), true)) : pickSeason());
-	// a cup that the player wasn't in would only be an empty tile
-	const flownIn = new Set(data.rows.filter(([who]) => who === player.index).map(([, , index]) => index));
-	const parts = bySeason ? [['All Time', { season: null, plane }], ...data.seasons.filter(({ index, name }) => name.startsWith('Season') || flownIn.has(index)).map(({ index, name }) => [name, { season: index, plane }])]
-		: [[season?.name ?? 'Overall', { season: season?.index ?? null, plane: null }], ...PLANES.map((name, i) => [name, { season: season?.index ?? null, plane: i }])];
-	return ['Players', top, tabs, box('sheet', ...STATS.map(stat => make('section', {}, make('h3', {}, stat.name), box(bySeason ? 'tiles seasons' : 'tiles', ...parts.map(([title, filter]) => tile(data, player, stat, title, filter))))))];
+	const line = (title, one, filter, values, on) => {
+		const found = ranking(data, one, filter), at = found.findIndex(other => other.player === player), to = { ...me, ...values };
+		return link(to, { className: 'stat', onclick: chooses(to), 'aria-current': on }, make('span', {}, title), make('b', {}, at < 0 ? '-' : one.show(found[at].value)), found.length > 1 ? strip(found, one, player) : make('i'), make('small', {}, at < 0 ? '' : `#${at + 1} of ${found.length}`));
+	};
+	const field = (one, ...parts) => {
+		const to = { ...me, season: one === season ? null : one.key }, element = document.createElementNS('http://www.w3.org/2000/svg', 'a');
+		element.setAttribute('href', address(to));
+		if (one === season) element.setAttribute('aria-current', true);
+		element.addEventListener('click', chooses(to));
+		element.append(...parts);
+		return element;
+	};
+	const key = (name, label) => make('small', { className: 'key ' + name }, label), title = (name, ...more) => box('title', make('h3', {}, name), ...more);
+	const played = await latestGames(data, player, season, plane, game => playersOf(game).includes(name) && flewPlane(game, { flier: name, plane }, [name]), 6).catch(() => []);
+	return ['Players', top, tabs, box('facts',
+		box('', title('Against Everyone', make('small', {}, 'better is to the right')), ...STATS.filter(({ aside }) => !aside).map(one => line(one.name, one, filter, { stat: one.key }, one === stat))),
+		box('', title(stat.name, key('mine', name), key('middle', 'typical player'), link({ p: 'players', stat: stat.key, time: season?.key ?? 'all', plane }, { className: 'right' }, 'Ranking')), overTime(byMonth(data, player, stat, plane), stat, name, season, field) ?? make('p', { className: 'quiet' }, 'Not enough games yet.')),
+		box('', title('By Plane', make('small', {}, stat.name)), ...[['All Planes', null], ...PLANES.map((name, i) => [name, i])].map(([title, one]) => line(title, stat, { ...filter, plane: one }, { plane: one }, one === plane))),
+		box('', title('Latest Games'), played.length ? make('ol', { className: 'latest' }, ...played.map(game => playerGame(game, name))) : make('p', { className: 'quiet' }, 'No games found.')))];
 }
 
-// from red for the last rank to green for the first
-function tile(data, player, stat, title, filter) {
-	const found = ranking(data, stat, filter), at = found.findIndex(one => one.player === player);
-	if (at < 0) return make('div', { className: 'tile none' }, make('span', {}, title), make('b', {}, '-'));
-	const { value, sums } = found[at], season = data.seasons[filter.season]?.key ?? 'all';
-	const element = link({ p: 'players', stat: stat.key, time: season, plane: filter.plane }, { className: stat.plain ? 'tile plain' : 'tile', title: 'See the ranking' }, make('span', {}, title), make('b', {}, stat.show(value)), make('small', {}, ...stat.about(sums).map(mood)), make('small', {}, make('em', {}, `#${at + 1}`), ` of ${found.length}`));
-	element.style.setProperty('--good', found.length > 1 ? 1 - at / (found.length - 1) : 1);
-	return element;
-}
-
-function flown(data, player, season) {
-	const months = planesByMonth(data, player.index, season), most = Math.max(1, ...months.flatMap(({ planes }) => planes.map(({ played }) => played)));
-	if (!months.length) return make('p', { className: 'quiet' }, 'No games found.');
-	return make('ol', { className: 'flown' }, ...months.map(({ month, planes }) => make('li', {}, make('span', {}, monthName(month)), box('', ...planes.map(({ plane, played, won }) => {
-		const part = make('span', { className: 'plane', title: `${PLANES[plane]}: ${games1(played)}, ${won} won` }, make('img', { src: `home/planes/${PICTURES[plane]}.webp`, alt: PLANES[plane] }), make('b', {}, played), make('small', {}, Math.round((100 * won) / played) + '% won'));
-		part.style.setProperty('--much', played / most);
-		return part;
-	})))));
+// the player's own team comes first, in its color
+function playerGame(game, name) {
+	const mine = game.red.includes(name) ? 3 : 4, sides = [['red', game.left], ['blue', game.right]], [own, other] = mine === 3 ? sides : sides.reverse();
+	const ending = result(game, name), plane = planeOf(game, name);
+	return make('li', {}, link(pageOf(game.stem), { className: 'over', 'aria-label': `${mapName(game.map)}, ${ending}` }), picture(game), make('span', {}, mapName(game.map)),
+		plane === null ? make('i') : make('img', { className: 'flew', src: `home/planes/${PICTURES[plane]}-${seen(mine, [3, 4])}.webp`, alt: PLANES[plane], title: PLANES[plane] }),
+		make('small', { className: 'mates ' + own[0] }, game[own[0]].filter(mate => mate !== name).join('  ')), make('span', { className: { Won: 'good', Lost: 'bad' }[ending] ?? '' }, ending), make('b', { className: 'points' }, ...[own, other].map(([colour, score]) => make('i', { className: colour }, score))), make('small', {}, ago(game.start)));
 }
 
 // a click that asks for a new tab or window
@@ -397,6 +434,7 @@ function showTeams() {
 
 // --- the address, and going from one page to another ---
 
+const labelOf = element => [element.tagName, element.parentElement.className, element.getAttribute('aria-label') ?? (element.querySelector('span, text') ?? element).textContent].join();
 // way: 'back' by the browser's own buttons, 'new' by a link, 'stay' by a choice on the same page
 async function show(way) {
 	const query = new URLSearchParams(location.search), file = query.get('f');
@@ -412,7 +450,10 @@ async function show(way) {
 	const back = way === 'back' || (!$('player').hidden && shown === location.search);
 	if (!$('player').hidden) viewer.close();
 	$('problem').hidden = true;
+	const held = way === 'stay' && $('home').contains(document.activeElement) ? labelOf(document.activeElement) : null;
 	await draw();
+	// the page is made anew: the keyboard goes on from the same choice
+	if (held) [...$('home').querySelectorAll('a, button, select, input')].find(element => labelOf(element) === held)?.focus({ preventScroll: true });
 	if (way === 'stay' || shown !== location.search) return;
 	const place = back && places.get(shown);
 	scrolls.forEach((element, i) => (element.scrollTop = place ? place[i] : 0));
@@ -430,6 +471,8 @@ export async function draw() {
 		if (turn !== drawing) return;
 		$('startTitle').textContent = title;
 		$('home').replaceChildren(...parts.filter(Boolean));
+		// on a phone these are one line that scrolls
+		for (const row of $('home').querySelectorAll('.picks')) row.scrollLeft = (row.querySelector('[aria-current="true"]')?.offsetLeft ?? 0) - row.offsetLeft - 60;
 		shown = location.search;
 	} catch (error) {
 		console.error(error);
@@ -452,7 +495,7 @@ function go(where, stay = false) {
 let picked = null;
 async function drawPick() {
 	const data = await totals(), now = viewer.source()?.replace(/\.pb$/, '');
-	picked ??= { season: data.seasons[0].key, with: [], ...list };
+	picked ??= { season: data.seasons[0].key, plane: null, with: [], ...list };
 	const change = values => { picked = values; drawPick(); };
 	const { filters, list: days } = await listOf({ ...picked, month: null, day: null }, change, { now, replay: true });
 	const content = $('pick').querySelector('.content');
@@ -471,7 +514,7 @@ export async function ended(on) {
 	const file = viewer.source();
 	if (!on || !file) return;
 	const stem = file.replace(/\.pb$/, ''), all = await around(stem).catch(() => []);
-	const state = picked ?? list, like = all.filter(game => (!state.map || game.map === state.map) && (state.with ?? []).every(name => playersOf(game).includes(name)));
+	const state = picked ?? list, like = all.filter(game => (!state.map || game.map === state.map) && (state.with ?? []).every(name => playersOf(game).includes(name)) && flewPlane(game, state, state.with ?? []));
 	const found = like.some(game => game.stem === stem) ? like : all, next = found[found.findIndex(game => game.stem === stem) - 1];
 	if (!next || viewer.source() !== file) return;
 	$('next').href = address({ f: next.stem + '.pb' });

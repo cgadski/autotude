@@ -166,16 +166,22 @@ def main(database, folder):
     rows = sorted([number[handle], plane, seasons.index(season), months.index(month), *sums]
                   for (handle, plane, season, month), sums in totals.items() if handle in number)
 
+    flown = {(game, name): plane for game, name, plane in
+             db.execute("SELECT replay_key, handle, plane FROM players_short JOIN handles USING (handle_key)")}
+
+    def planes(game, names):
+        return "".join("-" if flown.get((game, name)) is None else str(flown[game, name]) for name in names)
+
     written, counts = 0, []
     for index, season in enumerate(seasons):
         games = []
-        for stem, name, start, ticks, left, right, winner, teams in db.execute("""
-                SELECT stem, map, started_at, duration, points_left, points_right, winner, teams
+        for key, stem, name, start, ticks, left, right, winner, teams in db.execute("""
+                SELECT replay_key, stem, map, started_at, duration, points_left, points_right, winner, teams
                 FROM temp.season JOIN replays USING (replay_key) JOIN replays_wide USING (replay_key)
                 WHERE season = ? ORDER BY started_at DESC""", (season,)):
             sides = json.loads(teams) if teams else {}
-            games.append([stem, name, start, ticks, left, right, winner,
-                          sides.get("3", []), sides.get("4", [])])
+            reds, blues = sides.get("3", []), sides.get("4", [])
+            games.append([stem, name, start, ticks, left, right, winner, reds, blues, planes(key, reds), planes(key, blues)])
         counts.append(len(games))
         written += write(folder, f"games-{index}.json", games)
     written += write(folder, "recent.json", db.execute("""

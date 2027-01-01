@@ -1,6 +1,6 @@
 // The games and the players' totals that make-data.py writes, and the stats worked out from them.
 const FRESH_MS = 3 * 60e3;
-const HOUR = 30 * 3600;
+export const HOUR = 30 * 3600;
 export const PLANES = ['Loopy', 'Bomber', 'Whale', 'Biplane', 'Miranda'];
 
 const kept = new Map();
@@ -26,9 +26,8 @@ export const servers = () => read('/api/listings');
 export const recent = () => fresh('data/recent.json', games => games);
 
 const short = name => name.toLowerCase().replace(/^season /, '').replace(/\W+/g, '-');
-export const totals = () => fresh('data/totals.json', ({ seasons, games, months, players, totals: rows }) => ({
-	seasons: seasons.map((name, index) => ({ name, index, key: short(name), games: games[index] })),
-	games: games.reduce((sum, count) => sum + count, 0),
+export const totals = () => fresh('data/totals.json', ({ seasons, months, players, totals: rows }) => ({
+	seasons: seasons.map((name, index) => ({ name, index, key: short(name) })),
 	months,
 	players: players.map(([name, nicks, last], index) => ({ name, nicks, last, index })),
 	rows,
@@ -36,8 +35,8 @@ export const totals = () => fresh('data/totals.json', ({ seasons, games, months,
 }));
 
 const dayOf = start => new Date(start * 1000).toLocaleDateString('sv');
-const gamesOf = season => fresh(`data/games-${season}.json`, games => games.map(([stem, map, start, ticks, left, right, winner, red, blue]) =>
-	({ stem, map, start, ticks, left, right, winner, red, blue, day: dayOf(start) })));
+const gamesOf = season => fresh(`data/games-${season}.json`, games => games.map(([stem, map, start, ticks, left, right, winner, red, blue, redPlanes, bluePlanes]) =>
+	({ stem, map, start, ticks, left, right, winner, red, blue, redPlanes, bluePlanes, season, day: dayOf(start) })));
 // one game for its page; null when its numbers are not there yet
 export const oneGame = stem => fresh(`data/game/${encodeURIComponent(stem)}.json`, ({ points: [left, right], players, parts, kills, chat, ...game }) => ({
 	...game, left, right, kills,
@@ -70,7 +69,7 @@ const hours = ticks => (ticks / HOUR).toFixed(1) + 'h';
 const count = (value, mood) => [value.toLocaleString(), mood];
 const fixed = digits => value => value.toFixed(digits);
 const percent = value => Math.round(value * 100) + '%';
-// enough: for a rank; wide: all seasons together
+// enough: for a rank; wide: all seasons together; aside: only in the rankings, not on the page of a player
 const anHour = sums => sums.alive >= HOUR;
 export const STATS = [
 	{ key: 'kill', name: 'Time per Kill', low: true, value: s => s.alive / s.kills / 30, show: v => v.toFixed(1) + 's', about: s => [count(s.kills, 'good'), ' in ' + hours(s.alive)], enough: s => anHour(s) && s.kills > 0 },
@@ -80,9 +79,9 @@ export const STATS = [
 	{ key: 'ball', name: 'Time with Ball', value: s => s.ball / s.alive, show: percent, about: s => [hours(s.ball) + ' of ' + hours(s.alive)], enough: anHour },
 	{ key: 'ballgoals', name: 'Goals per 10 Minutes with Ball', value: s => s.goals / s.ball * 18000, show: fixed(1), about: s => [count(s.goals, 'good'), ' in ' + hours(s.ball)], enough: s => s.ball >= HOUR / 2 },
 	{ key: 'won', name: 'Win Rate', value: s => s.won / s.played, show: percent, about: s => [count(s.won, 'good'), ' of ' + s.played.toLocaleString()], enough: (s, wide, plane) => s.played >= (!wide ? (plane ? 10 : 25) : plane ? 50 : 100) },
-	{ key: 'time', name: 'Time Played', value: s => s.alive, show: hours, about: s => [s.played.toLocaleString() + ' games'], enough: s => s.alive > 0 },
-	// the most teamkills are first: neither good nor bad, so it has no colour
-	{ key: 'teamkills', name: 'Teamkills per Hour', plain: true, value: s => s.teamkills / s.alive * HOUR, show: fixed(2), about: s => [count(s.teamkills, 'bad'), ' in ' + hours(s.alive)], enough: (s, wide, plane) => s.teamkills > 0 && s.alive >= (wide && !plane ? 20 : 1) * HOUR },
+	{ key: 'time', aside: true, name: 'Time Played', value: s => s.alive, show: hours, about: s => [s.played.toLocaleString() + ' games'], enough: s => s.alive > 0 },
+	// the most are first, which is neither good nor bad
+	{ key: 'teamkills', aside: true, name: 'Teamkills per Hour', value: s => s.teamkills / s.alive * HOUR, show: fixed(2), about: s => [count(s.teamkills, 'bad'), ' in ' + hours(s.alive)], enough: (s, wide, plane) => s.teamkills > 0 && s.alive >= (wide && !plane ? 20 : 1) * HOUR },
 ];
 
 // every player's sums; season, month and plane are numbers, and null is all of them
@@ -112,14 +111,23 @@ export function ranking(data, stat, filter) {
 	return data.tables.get(key);
 }
 
-// per month, newest first: how often each plane was flown; season is a number, and null is all of them
-export function planesByMonth(data, player, season = null) {
-	const months = new Map();
-	for (const [who, plane, inSeason, month, , , , , , , played, won] of data.rows) {
-		if (who !== player || !played || (season !== null && season !== inSeason)) continue;
-		if (!months.has(month)) months.set(month, new Map());
-		const sums = months.get(month).get(plane) ?? { plane, played: 0, won: 0 };
-		months.get(month).set(plane, { plane, played: sums.played + played, won: sums.won + won });
+// the newest games of a player, asking only for the seasons they can be in
+export async function latestGames(data, player, season, plane, wanted, count) {
+	const newest = new Map();
+	for (const [who, flown, one, month] of data.rows) if (who === player.index && (season ? one === season.index : true) && (plane === null || flown === plane)) newest.set(one, Math.min(month, newest.get(one) ?? month));
+	let found = [];
+	for (const [one, month] of [...newest].sort(([, a], [, b]) => a - b)) {
+		if (found.length === count && data.months[month] < found.at(-1).day.slice(0, 7)) break;
+		found = [...found, ...(await gamesOf(one)).filter(wanted)].sort((a, b) => b.start - a.start).slice(0, count);
 	}
-	return [...months].sort(([a], [b]) => a - b).map(([month, planes]) => ({ month: data.months[month], planes: [...planes.values()].sort((a, b) => b.played - a.played) }));
+	return found;
+}
+
+// month by month, oldest first, a month with two seasons twice: the player's value and the one in the middle of everybody's
+export function byMonth(data, player, stat, plane) {
+	const times = new Map(data.rows.filter(([, , season]) => data.seasons[season].name.startsWith('Season')).map(([, , season, month]) => [month * 100 + season, { season, month }]));
+	return [...times].sort(([a], [b]) => b - a).map(([, { season, month }]) => {
+		const found = ranking(data, stat, { season, month, plane });
+		return { season: data.seasons[season], month: data.months[month], value: found.find(one => one.player === player)?.value ?? null, middle: found.length > 4 ? found[found.length >> 1].value : null };
+	});
 }
