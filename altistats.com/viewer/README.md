@@ -24,6 +24,5 @@ In the first lines of `page/viewer.html`:
 - `data-replays`: where the recordings are
 - `data-home`: the script with the games and stats around the player
 - `data-exit`: a page of a game, for the button in the player when there is no `data-home`
-- `data-old`: where the Haxe viewer is
 
 The names of seasons and cups are at the top of `data/make-data.py`. One that isn't there gets its name from the database.

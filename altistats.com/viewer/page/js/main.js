@@ -9,8 +9,8 @@ import { View, ZOOM_MAX, ZOOM_MIN } from './view.js';
 
 const $ = id => document.getElementById(id);
 // where the replays are, and the page that Exit goes to with the replay's name behind it (without one: the start of this page)
-// and another viewer, for the buttons that open the same moment there, and the script of a home page with a list of games
-const { replays: REPLAYS, exit: EXIT, old: OLD, home: HOME } = document.documentElement.dataset;
+// and the script of a home page with a list of games
+const { replays: REPLAYS, exit: EXIT, home: HOME } = document.documentElement.dataset;
 const SPEEDS = [[0.25, '1/4x'], [0.5, '1/2x'], [1, '1x'], [2, '2x'], [4, '4x']];
 const IDLE_MS = 2500;
 const LEVELS = ['Full', 'Planes Only', 'None'];
@@ -906,10 +906,6 @@ fold(remembered('playersFolded') !== 'false');
 // a browser needs a click before it plays sound, so the choice of the last visit starts with the first one
 if (remembered('sound') === 'true') addEventListener('pointerup', event => sound.volume || event.target === $('soundButton') || toggleSound(), { once: true });
 $('leave').onclick = leave;
-for (const button of document.querySelectorAll('.old')) button.onclick = () => {
-	const file = source ?? asked;
-	location.href = OLD + (file ? '?' + new URLSearchParams({ f: file, ...(source ? { t: Math.floor(tick) } : {}) }) : '');
-};
 $('share').onclick = shareMoment;
 for (const box of document.querySelectorAll('.filters input')) box.onchange = () => written.delete($('lines'));
 // a button that keeps the focus would take the next press of the space bar

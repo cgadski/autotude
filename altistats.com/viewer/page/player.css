@@ -66,12 +66,8 @@ label { display: flex; align-items: center; cursor: pointer; }
 #camera { width: 112px; }
 #zoom { width: 118px; text-align: center; white-space: nowrap; }
 #zoom.changed { color: var(--yellow); }
-#bar .old { white-space: nowrap; }
-#show .content .old { display: none; }
 /* no room in the bar: in the menu */
 @media (max-width: 1100px) {
-	#bar .old { display: none; }
-	#show .content .old { display: flex; }
 }
 #player.idle { cursor: none; }
 #player.idle #bar, #player.idle #people.folded { opacity: 0; }
