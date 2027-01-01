@@ -10,7 +10,8 @@ a { color: inherit; }
 #start { --top: 56px; grid-template: var(--top) minmax(0, 1fr) / minmax(0, 1fr); background-position: center 30%; }
 #start nav { display: flex; align-items: stretch; align-content: stretch; justify-content: start; padding: 0 20px; background: linear-gradient(rgb(10 6 16 / .55), rgb(10 6 16 / .8)); }
 #start nav a { display: flex; align-items: center; padding: 0 18px; text-decoration: none; white-space: nowrap; }
-#start nav a[data-page]:is(:hover, :focus-visible) { background: rgb(179 0 0 / .35); outline: none; }
+#start nav .old { margin-left: auto; color: #ccc; }
+#start nav a:not(.logo):is(:hover, :focus-visible) { background: rgb(179 0 0 / .35); outline: none; }
 #start nav a[aria-current] { background: linear-gradient(rgb(179 0 0 / .25), rgb(179 0 0 / .85)); }
 #start nav .logo { font: 700 30px/1 "Blambot Casual", sans-serif; padding: 0; margin-right: 26px; }
 .ladder:is(:hover, :focus-visible) { color: var(--yellow); outline: none; }

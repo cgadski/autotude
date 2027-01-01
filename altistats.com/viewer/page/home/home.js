@@ -499,7 +499,7 @@ export async function draw() {
 		console.error(error);
 		if (turn !== drawing) return;
 		shown = null;
-		$('home').replaceChildren(make('p', { className: 'quiet' }, 'The games could not be loaded. Try again in a moment, or use the '), make('a', { href: '/' }, 'old site'));
+		$('home').replaceChildren(make('p', { className: 'quiet' }, 'The games could not be loaded. Try again in a moment, or use the '), make('a', { href: '/old' }, 'old site'));
 	}
 	$('home').classList.remove('busy');
 }
