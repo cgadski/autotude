@@ -141,6 +141,7 @@ async function listOf(state, change, { fixed, now, replay } = {}) {
 		choice('Season', state.season, seasonChoices(data, 'All Seasons'), season => set({ season, month: null, day: null, map: null })),
 		choice('Map', state.map ?? '', [['', [['', 'Any Map'], ...maps.map(map => [map, mapName(map)])]]], map => set({ map })),
 		...state.with.map(name => make('button', { className: 'chip', title: 'Remove', onclick: () => set({ with: state.with.filter(other => other !== name) }) }, name)),
+		state.day || state.month ? make('button', { className: 'chip', title: 'Remove', onclick: () => set({ month: null, day: null }) }, state.day ? dayName(state.day) : monthName(state.month)) : null,
 		playerSearch(data, names.length ? 'Add a player' : 'Find a player', names, name => set({ with: [...state.with, name] })));
 	return { filters, some, found, names, set, list: gameList(found, { names, now, replay }) };
 }
@@ -159,8 +160,7 @@ function calendar(some, state, set) {
 	const played = [...counts].filter(([day]) => day.startsWith(month)).reduce((sum, [, count]) => sum + count, 0);
 	return make('details', { className: 'calendar', open: !matchMedia('(max-width: 800px)').matches }, make('summary', {}, 'Calendar'),
 		box('month', choice('Month', month, [['', (months.includes(month) ? months : [month, ...months]).map(key => [key, monthName(key)])]], key => set({ month: key, day: null })), played === some.length ? null : make('small', {}, games1(played))),
-		box('grid', ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(name => make('span', {}, name)), ...Array.from({ length: first.getDay() }, () => make('span')), ...days),
-		state.month || state.day ? make('button', { onclick: () => set({ month: null, day: null }) }, 'Show Every Month') : null);
+		box('grid', ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(name => make('span', {}, name)), ...Array.from({ length: first.getDay() }, () => make('span')), ...days));
 }
 
 async function gamesWith(state, change, options) {
