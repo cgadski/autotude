@@ -63,7 +63,7 @@ let story = [];
 let bookmarks = [];
 let seeking = null;
 // the page and the ladder rating before the match of every player, by name
-let known = {};
+let known = new Map();
 
 // --- small helpers ---
 
@@ -180,7 +180,7 @@ function begin(start) {
 
 async function askHome() {
 	const now = match;
-	known = {};
+	known = new Map();
 	const found = source && await home?.about(source.replace(/\.pb$/, '')).catch(() => null);
 	if (match !== now || !found) return;
 	known = found.people;
@@ -423,7 +423,7 @@ function fillPeople(alive) {
 			choose();
 			toggle('people', 'camera', false);
 		} }, label);
-		const rows = [hasBall() && row({ 'data-key': 'C' }, CAMERAS.ball, camera === 'ball', () => setCamera('ball')), row({ 'data-key': 'F' }, CAMERAS.map, camera === 'map', () => setCamera('map'))].filter(Boolean);
+		const rows = [hasBall() && row({ 'data-key': 'C' }, CAMERAS.ball, camera === 'ball', () => setCamera('ball')), row({ 'data-key': 'F' }, CAMERAS.map, camera === 'map', () => setCamera('map')), row({}, CAMERAS.free, camera === 'free', () => setCamera('free'))].filter(Boolean);
 		for (const team of new Set(list.map(person => person.team))) {
 			rows.push(make('hr'), ...list.filter(person => person.team === team).map(({ id, name }) => row({ className: 'person', team, 'data-player': id }, name, camera === 'chase' && id === followed, () => follow(id))));
 		}
@@ -501,15 +501,15 @@ function fillBoard(alive) {
 	const goals = hasBall();
 	const list = players().map(person => {
 		const [kills, assists, deaths, scored, helped, , ping] = statsOf(person.id);
-		return { person, kills, assists: assists ?? awardsOf?.(person.id).assists ?? null, deaths, scored, helped, ping, rating: known[person.name]?.rating ?? null };
+		return { person, kills, assists: assists ?? awardsOf?.(person.id).assists ?? null, deaths, scored, helped, ping, rating: known.get(person.name)?.rating ?? null };
 	}).sort((a, b) => (goals ? b.scored - a.scored : 0) || b.kills - a.kills || a.deaths - b.deaths);
 	const points = match.pointsAt(tick);
 	const watching = spectators().map(person => person.name);
 	const content = $('board').querySelector('.content');
-	fill(content, [list, points, watching, followed, known], () => {
+	fill(content, [list, points, watching, followed, [...known]], () => {
 		const has = name => list.some(row => row[name] !== null);
-		const links = list.some(({ person }) => known[person.name]);
-		const profile = name => known[name] && make('a', { href: known[name].page, target: '_blank', title: `Open the profile of ${name}`, 'aria-label': `Open the profile of ${name}`, onclick: event => event.stopPropagation() });
+		const links = list.some(({ person }) => known.has(person.name));
+		const profile = name => known.has(name) && make('a', { href: known.get(name).page, target: '_blank', title: `Open the profile of ${name}`, 'aria-label': `Open the profile of ${name}`, onclick: event => event.stopPropagation() });
 		const cell = (className, value) => make('td', { className }, String(value ?? ''));
 		const table = team => {
 			const rows = list.filter(({ person }) => person.team === team);
@@ -547,7 +547,14 @@ const POPUPS = { show: 'showButton', people: 'camera' };
 function toggle(window, button, on = $(window).hidden) {
 	$(window).hidden = !on;
 	press($(button), on);
-	if (on) for (const [other, its] of Object.entries(POPUPS)) if (other !== window && !$(other).hidden) toggle(other, its, false);
+	if (on) closePopups(window);
+}
+
+// says whether one was open
+function closePopups(except) {
+	const open = Object.entries(POPUPS).filter(([window]) => window !== except && !$(window).hidden);
+	for (const [window, button] of open) toggle(window, button, false);
+	return open.length > 0;
 }
 
 // kept for the next visit; a browser that keeps nothing just starts with the usual ones
@@ -634,14 +641,14 @@ const leave = () => home ? home.leave() : (location.href = EXIT && source ? EXIT
 function pick(on) {
 	$('pick').hidden = !on;
 	for (const button of document.querySelectorAll('.games[aria-pressed]')) press(button, on);
-	if (on && !$('show').hidden) toggle('show', 'showButton', false);
+	if (on) closePopups();
 	home.togglePick(on);
 }
 
 // --- the windows with the keys and the options. The start page has both, with only the colours of the options
 
 const openWindow = id => () => {
-	if (!$('show').hidden) toggle('show', 'showButton', false);
+	closePopups();
 	if (id === 'options') $(id).querySelector('.close').textContent = match ? 'Options' : 'Team Colors';
 	$(id).showModal();
 };
@@ -799,7 +806,7 @@ function tap(event) {
 	const plane = view.planeNear(event.clientX, event.clientY);
 	const finger = event.pointerType === 'touch';
 	if (level && (finger || !plane)) setLevel(0);
-	else if (finger && !$('show').hidden) toggle('show', 'showButton', false);
+	else if (finger && closePopups()) return;
 	else if (plane) follow(plane.owner);
 	else if (finger) setPlaying(!playing);
 }

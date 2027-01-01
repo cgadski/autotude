@@ -34,11 +34,9 @@ csvs:
 	@$(SQLITE) "DROP TABLE IF EXISTS stat_order; CREATE TABLE stat_order (query_name TEXT);"
 	@$(SQLITE) ".mode csv" ".import csv/stat_order.csv stat_order"
 
-	@$(SQLITE) "DROP TABLE IF EXISTS goal_points; CREATE TABLE goal_points (stem TEXT, tick INTEGER, team INTEGER, points INTEGER);"
-	@$(SQLITE) ".mode csv" ".import csv/goal_points.csv goal_points"
+	@$(SQLITE) -bail "BEGIN; DROP TABLE IF EXISTS goal_points; CREATE TABLE goal_points (stem TEXT, tick INTEGER, team INTEGER, points INTEGER);" ".mode csv" ".import csv/goal_points.csv goal_points" "COMMIT;"
 
-	@$(SQLITE) "DROP TABLE IF EXISTS ladder_ratings; CREATE TABLE ladder_ratings (stem TEXT, player_key INTEGER, rating INTEGER, change INTEGER);"
-	@$(SQLITE) ".mode csv" ".import csv/ladder_ratings.csv ladder_ratings"
+	@$(SQLITE) -bail "BEGIN; DROP TABLE IF EXISTS ladder_ratings; CREATE TABLE ladder_ratings (stem TEXT, player_key INTEGER, rating INTEGER, change INTEGER);" ".mode csv" ".import csv/ladder_ratings.csv ladder_ratings" "COMMIT;"
 	@echo "  ...done"
 
 DUMP_WORKERS ?= 1

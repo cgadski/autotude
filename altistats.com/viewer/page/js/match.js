@@ -241,7 +241,7 @@ export class Match {
 
 	// recordings until August 2025 don't say which goals are worth two points: worth gives them, by "tick team"
 	scoreAgain(worth) {
-		if (this.saysScore) return false;
+		if (this.saysScore || ![...worth.values()].some(points => points > 1)) return false;
 		const points = {};
 		this.scores = this.goals.filter(goal => plays(goal.team)).map(({ tick, team }) => {
 			points[team] = (points[team] ?? 0) + (worth.get(`${tick} ${team}`) ?? 1);

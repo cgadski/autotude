@@ -130,8 +130,8 @@ label { display: flex; align-items: center; cursor: pointer; }
 #show .content :is(button, label) { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 16px; border: 0; border-image: none; }
 #show .content button:is(:hover, :focus-visible) { background: rgb(179 0 0 / .6); }
 #show .content button[aria-pressed="true"] { color: var(--yellow); }
-#show [data-key]::after { content: attr(data-key); color: #999; font-size: 14px; }
-#show [data-key]:is(:hover, :focus-visible)::after { color: #fff; }
+:is(#show, #people) [data-key]::after { content: attr(data-key); color: #999; font-size: 14px; }
+:is(#show, #people) [data-key]:is(:hover, :focus-visible)::after { color: #fff; }
 #show #volume { width: 140px; margin: 0; }
 #levels { display: flex; gap: 6px; }
 #displays, #pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

@@ -109,7 +109,7 @@ def write_games(db, folder):
     for key, name in db.execute("SELECT DISTINCT replay_key, handle FROM player_key_handle JOIN handles USING (handle_key) ORDER BY 1, 2"):
         if key in marks:
             marks[key] = zlib.crc32(name.encode(), marks[key])
-    # the names that everybody had in a game, whose they are, and the ladder rating before it
+    # the names of everybody who played, whose they are, and the ladder rating before the game
     db.execute("""CREATE TEMP TABLE temp.person AS
         WITH rated AS (SELECT replay_key, handle_key, max(rating) AS rating FROM ladder_ratings JOIN replays USING (stem)
             JOIN player_key_handle USING (replay_key, player_key) GROUP BY 1, 2)
