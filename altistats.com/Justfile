@@ -26,7 +26,7 @@ pull:
 
 # upload the new viewer and home page, served at /viewer/; the pictures, maps and sounds on the server stay as they are
 upload-new-viewer:
-	rsync -rhzv --checksum --chmod=D755,F644 --exclude-from=viewer/pictures.txt viewer/page/ root@altistats.com:/root/viewer/
+	rsync -rhzv --checksum --exclude-from=viewer/pictures.txt viewer/page/ root@altistats.com:/root/viewer/
 
 # get those pictures, maps and sounds, to try the new viewer on your own computer
 pull-viewer-pictures:
@@ -36,7 +36,7 @@ pull-viewer-pictures:
 upload-viewer-data:
 	ssh root@altistats.com "mkdir -p /root/viewer-data /root/viewer/data"
 	rsync -v --checksum viewer/data/make-data.py root@altistats.com:/root/viewer-data/
-	rsync -v --checksum --chmod=F644 --chown=root:root viewer/data/viewer-data.cron root@altistats.com:/etc/cron.d/viewer-data
+	rsync -v --checksum viewer/data/viewer-data.cron root@altistats.com:/etc/cron.d/viewer-data
 
 # build/upload replay viewer + resources, served at /viewer/old/ (/viewer/ has the new viewer)
 upload-viewer:
