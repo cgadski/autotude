@@ -62,6 +62,20 @@
                 box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
             }
 
+            /* opens the same moment in the new viewer */
+            #new-viewer {
+                position: absolute;
+                top: calc(10px + env(safe-area-inset-top));
+                right: 12px;
+                padding: 4px 10px;
+                font: inherit;
+                color: var(--text);
+                background: var(--panel);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 8px;
+                cursor: pointer;
+            }
+
             #sidebar.show,
             #help.show {
                 display: block;
@@ -349,6 +363,7 @@
         <div id="container">
             <div id="sidebar-container">
                 <div id="sidebar"></div>
+                <button id="new-viewer" type="button" title="Open this moment in the new viewer">New Viewer</button>
                 <div id="help"></div>
                 <div id="scoreboard"></div>
                 <div id="seek">
@@ -384,5 +399,17 @@
         </div>
 
         <script type="text/javascript" src="./viewer.js"></script>
+        <script>
+            const newViewer = document.getElementById("new-viewer");
+            // the page uses every touch for playing and seeking
+            for (const type of ["touchstart", "touchmove", "touchend"]) newViewer.addEventListener(type, (event) => event.stopPropagation());
+            newViewer.onclick = () => {
+                const file = new URLSearchParams(location.search).get("f");
+                const scrubber = document.getElementById("scrubber");
+                const link = new URLSearchParams(file ? { f: file } : {});
+                if (file && !scrubber.disabled) link.set("t", scrubber.value);
+                location.href = "../?" + link;
+            };
+        </script>
     </body>
 </html>
