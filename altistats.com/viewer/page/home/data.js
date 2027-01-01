@@ -124,7 +124,7 @@ export async function latestGames(data, player, season, plane, wanted, count) {
 	return found;
 }
 
-// how many games somebody flew each plane in, for every month since the first
+// games per month by the plane flown longest, from the player's first month to the last
 export function flownByMonth(data, player, season) {
 	const mine = data.rows.filter(([who, , one]) => who === player.index && (!season || one === season.index)), flown = new Map();
 	for (const [, plane, , month, ...values] of mine) flown.set(`${plane} ${month}`, (flown.get(`${plane} ${month}`) ?? 0) + values[FIELDS.indexOf('played')]);

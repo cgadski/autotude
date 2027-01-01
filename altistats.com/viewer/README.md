@@ -15,7 +15,7 @@ Run these in `altistats.com/`:
 
 - `just upload-new-viewer`: after a change in `page/`
 - `just upload-viewer-data`: after a change in `data/`
-- `just pull-viewer-pictures`: gets the pictures (about 110 MB). Then serve `page/` with any web server and use Open File to play a recording.
+- `just pull-viewer-pictures`: gets the pictures (about 110 MB). Then serve `page/` with any web server and drop a recording on the page.
 
 ## Settings
 

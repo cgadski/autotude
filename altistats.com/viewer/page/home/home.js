@@ -246,7 +246,6 @@ function serverPart() {
 	return [head('Servers', 'players now'), now, head('Players Online', 'last 3 days'), chart];
 }
 
-// the ladder that these games are from
 const planeBall = () => make('a', { className: 'ladder', href: 'https://planeball.com/', target: '_blank', rel: 'noopener' }, make('img', { src: 'home/planeball.png', alt: 'PlaneBall.com' }), box('', make('b', {}, 'Ranked 4v4 Ladder'), make('span', { className: 'button' }, 'PlaneBall.com')));
 
 function allTime(data) {
@@ -283,10 +282,10 @@ const pages = {
 		const rows = make('ol', { className: 'rank' });
 		const filterRows = () => {
 			const words = input.value.trim().toLowerCase();
-			for (const row of rows.children) row.hidden = !row.words.includes(words);
+			for (const row of rows.children) row.hidden = !row.words.includes(words) && !(words.length > 5 && row.accounts.some(id => id.toLowerCase().startsWith(words)));
 		};
 		input.oninput = filterRows;
-		const row = (player, ...parts) => Object.assign(make('li', {}, link({ p: 'players', player: player.name }, { className: 'over', 'aria-label': player.name }), ...parts), { words: [player.name, ...player.nicks, ...player.accounts].join('\n').toLowerCase() });
+		const row = (player, ...parts) => Object.assign(make('li', {}, link({ p: 'players', player: player.name }, { className: 'over', 'aria-label': player.name }), ...parts), { words: [player.name, ...player.nicks].join('\n').toLowerCase(), accounts: player.accounts });
 		if (!stat) {
 			rows.classList.add('everyone');
 			rows.append(...data.players.map(player => row(player, make('span', {}, player.name), make('small', {}, player.nicks.filter(nick => nick !== player.name).join(', ')), make('span', { className: 'when' }, ago(player.last)))));
@@ -417,15 +416,15 @@ async function playerPage(data, name, query) {
 		box('', title('Against Everyone', make('small', {}, 'better is to the right')), ...STATS.filter(({ aside }) => !aside).map(one => line(one.name, one, filter, { stat: one.key }, one === stat))),
 		box('', title(stat.name, key('mine', name), key('middle', 'typical player'), link({ p: 'players', stat: stat.key, time: season?.key ?? 'all', plane }, { className: 'right' }, 'Ranking')), overTime(byMonth(data, player, stat, plane), stat, name, season, field) ?? make('p', { className: 'quiet' }, 'Not enough games yet.')),
 		box('', title('By Plane', make('small', {}, stat.name)), ...[['All Planes', null], ...PLANES.map((name, i) => [name, i])].map(([title, one]) => line(title, stat, { ...filter, plane: one }, { plane: one }, one === plane))),
-		box('', title('Latest Games'), played.length ? make('ol', { className: 'latest' }, ...played.map(game => playerGame(game, name))) : make('p', { className: 'quiet' }, 'No games found.'))), planesByMonth(flownByMonth(data, player, season), name)];
+		box('', title('Latest Games'), played.length ? make('ol', { className: 'latest' }, ...played.map(game => playerGame(game, name))) : make('p', { className: 'quiet' }, 'No games found.'))), planesByMonth(flownByMonth(data, player, season))];
 }
 
-function planesByMonth({ months, planes }, name) {
+function planesByMonth({ months, planes }) {
 	if (!planes.length) return null;
 	const most = Math.max(...planes.flatMap(({ counts }) => counts)), when = month => new Date(month + '-15T12:00');
 	const table = make('table', { className: 'flights' }, make('tr', {}, make('th'), ...months.map((month, i) => make('th', {}, when(month).toLocaleDateString('en', { month: 'short' }), make('small', {}, !i || month.endsWith('-01') ? month.slice(0, 4) : '')))),
 		...planes.map(({ name: title, plane, counts }) => make('tr', {}, make('th', { title }, make('img', { src: `home/planes/${PICTURES[plane]}.webp`, alt: '' }), title), ...counts.map((count, i) => {
-			const cell = make('td', { title: count ? `${title}, ${when(months[i]).toLocaleDateString('en', { month: 'long', year: 'numeric' })}: ${number(count)} game${count === 1 ? '' : 's'}` : '' }, count || '');
+			const cell = make('td', { title: count ? `${title}, ${monthName(months[i])}: ${games1(count)}` : '' }, count || '');
 			cell.style.setProperty('--much', count ? .15 + .85 * count / most : 0);
 			return cell;
 		}))));

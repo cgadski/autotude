@@ -645,7 +645,7 @@ function pick(on) {
 	home.togglePick(on);
 }
 
-// --- the windows with the keys and the options. The start page has both, with only the colours of the options
+// --- the windows with the keys and the options
 
 const openWindow = id => () => {
 	closePopups();

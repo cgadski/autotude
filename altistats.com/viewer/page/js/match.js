@@ -159,7 +159,7 @@ export class Match {
 			this.stats.push({ tick: event.tick, players: new Map(rows.map(([id, row]) => [Number(id), Array.from(NO_STATS, (_, i) => Number(row?.[i]) || 0)])) });
 		} else if (meta.altreplay === 'ping' || meta.altreplay === 'rating') {
 			const saved = meta.altreplay === 'ping' ? this.pings : this.ratings;
-			for (const [id, told] of Object.entries(meta.data ?? {})) {
+			for (const [id, told] of Object.entries(meta.data)) {
 				const value = meta.altreplay === 'ping' ? told : told?.['4BALL'];
 				if (!Number.isInteger(value)) continue;
 				if (--this.statsLeft < 0) throw tooBig();
@@ -226,7 +226,7 @@ export class Match {
 		return saved && saved.tick >= this.joinedAt(id, tick) ? saved.value : null;
 	}
 
-	// the ladder rating before the match, which the recording learns a little after the player comes in
+	// the first rating of this stay, also for the moments before it was recorded
 	ratingOf(id, tick) {
 		const joined = this.joinedAt(id, tick);
 		return this.ratings.get(id)?.find(saved => this.joinedAt(id, saved.tick) === joined)?.value ?? null;
