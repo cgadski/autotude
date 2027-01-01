@@ -15,7 +15,7 @@ const SPEEDS = [[0.25, '1/4x'], [0.5, '1/2x'], [1, '1x'], [2, '2x'], [4, '4x']];
 const IDLE_MS = 2500;
 const LEVELS = ['Full', 'Planes Only', 'None'];
 const CAMERAS = [['chase', 'Chase'], ['ball', 'Ball'], ['free', 'Free'], ['map', 'Whole Map']];
-const DISPLAYS = [['names', 'Player names'], ['bars', 'Bars', 'Throttle, health and energy'], ['keys', 'Held keys', 'Only newer files have them'], ['trail', 'Ball trail'], ['people', 'Player list'], ['kills', 'Kill log'], ['latest', 'Chat'], ['hd', 'HD pictures'], ['smooth', 'Smooth lag', 'Takes out the jumps of players with a slow connection. The ring shows where they were before']];
+const DISPLAYS = [['names', 'Player names'], ['bars', 'Bars', 'Throttle, health and energy'], ['keys', 'Held keys', 'Only newer files have them'], ['trail', 'Ball trail'], ['people', 'Player list'], ['kills', 'Kill log'], ['latest', 'Chat'], ['hd', 'HD pictures'], ['skins', 'Skins', 'Only newer files have them'], ['smooth', 'Smooth lag', 'Takes out the jumps of players with a slow connection. The ring shows where they were before']];
 // [the keys, what they do]; a list of names is one row
 const KEY_HELP = {
 	Time: [[['Space'], 'Play or pause'], [['J', 'L'], '\u2153 second back or forward'], [['Shift', 'J', 'L'], '2 seconds back or forward'], [['[', ']'], '10 seconds back or forward'], [[',', '.'], 'One frame back or forward'], [['-', '+'], 'Slower or faster']],
@@ -41,7 +41,7 @@ const MOST_MARKS = 300;
 const MOST_LINES = 2000;
 
 const view = new View($('screen'));
-const shown = { names: true, people: true, bars: true, keys: false, kills: true, latest: true, trail: true, hd: hdPossible, smooth: true };
+const shown = { names: true, people: true, bars: true, keys: false, kills: true, latest: true, trail: true, hd: hdPossible, skins: true, smooth: true };
 const sound = new Sound(view);
 const end = new EndScreen($('end'), make, view, sound);
 let match = null;
@@ -565,10 +565,8 @@ function setShown(name, on) {
 	shown[name] = on;
 	if (name in view.show) view.show[name] = on;
 	$('options').querySelector(`[name=${name}]`).checked = on;
-	if (name === 'hd') {
-		setHd(on);
-		remember('hd', on);
-	}
+	if (name === 'hd') setHd(on);
+	if (name === 'hd' || name === 'skins') remember(name, on);
 	if (name === 'smooth') {
 		match.smoothing = on;
 		view.effects.born.clear();
@@ -862,7 +860,7 @@ $('timeline').addEventListener('pointermove', event => {
 $('timeline').addEventListener('pointerleave', () => ($('hover').hidden = true));
 
 
-for (const [name, label, title = ''] of DISPLAYS) $(name === 'hd' || name === 'smooth' ? 'pictures' : 'displays').append(make('label', { title }, make('input', { type: 'checkbox', name, checked: shown[name], onchange: event => setShown(name, event.target.checked) }), label));
+for (const [name, label, title = ''] of DISPLAYS) $(['hd', 'skins', 'smooth'].includes(name) ? 'pictures' : 'displays').append(make('label', { title }, make('input', { type: 'checkbox', name, checked: shown[name], onchange: event => setShown(name, event.target.checked) }), label));
 $('keys').querySelector('.content').append(...Object.entries(KEY_HELP).map(([title, rows]) => make('section', { className: title.toLowerCase() }, make('h3', {}, title),
 	make('dl', {}, ...rows.map(([names, does]) => make('div', {}, make('dt', {}, ...names.flatMap((name, i) => [i && names[0] === '1' ? 'to' : null, make('kbd', {}, name)])), make('dd', {}, does)))))));
 fillColours();
@@ -888,6 +886,7 @@ if (/^(own|#[0-9a-f]{6})$/.test(remembered('flat') ?? '')) flat = remembered('fl
 if (remembered('images') === 'false') view.flat = flat;
 showBackdrop();
 if (hdPossible && remembered('hd') === 'false') setShown('hd', false);
+if (remembered('skins') === 'false') setShown('skins', false);
 if (!hdPossible) $('pictures').querySelector('[name=hd]').parentElement.hidden = true;
 $('fold').onclick = toggleFold;
 $('soundButton').onclick = toggleSound;

@@ -20,7 +20,7 @@ export class View {
 		this.canvas = canvas;
 		this.context = canvas.getContext('2d', { alpha: false });
 		this.camera = { x: 0, y: 0, zoom: 1 };
-		this.show = { names: true, bars: true, keys: false, trail: true };
+		this.show = { names: true, bars: true, keys: false, trail: true, skins: true };
 		this.bare = false;
 		this.covered = 0;
 		// a colour for behind the walls instead of the map's pictures: '#rrggbb', 'own' for the map's own, or null

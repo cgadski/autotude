@@ -55,7 +55,7 @@ export class Paint {
 		}
 		const name = sheet.rolled(PLANES[plane.type], plane.spin);
 		sheet.draw(context, name, tint);
-		if (plane.skin) this.view.art.skin(plane.skin)?.draw(context, name, tint);
+		if (plane.skin && this.view.show.skins) this.view.art.skin(plane.skin)?.draw(context, name, tint);
 	}
 
 	// a plane flying level on another canvas
