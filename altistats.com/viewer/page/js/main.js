@@ -461,7 +461,7 @@ function goalText(goal) {
 
 function chatLine(line, ...start) {
 	if (!line.name) return make('li', { className: 'server' }, ...start, 'Server: ' + line.text);
-	const tag = line.team === SPECTATORS ? '[Spectator] ' : line.teamOnly ? `[${teamOf(line.team).name}] ` : '';
+	const tag = line.teamOnly ? '[Team] ' : line.team === SPECTATORS ? '[Spectator] ' : '';
 	return make('li', {}, ...start, coloured(`${tag}${line.name}: `, line.team), make('span', { className: line.teamOnly ? 'quiet' : '' }, line.text));
 }
 

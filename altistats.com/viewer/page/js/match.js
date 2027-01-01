@@ -76,6 +76,7 @@ export class Match {
 	sort(events) {
 		Object.assign(this, { chat: [], kills: [], goals: [], scores: [], stats: [], awards: [], pings: new Map(), ratings: new Map(), clocks: [], phases: [], servers: [], people: new Map(), deaths: new Map() });
 		this.statsLeft = MOST_STATS;
+		this.teamChat = null;
 		const points = {};
 		const settled = new Set(events.filter(event => event.kind === 'score').map(event => `${event.tick} ${event.team}`));
 		this.saysScore = settled.size > 0;
@@ -94,7 +95,8 @@ export class Match {
 				history.push(kind === 'left' ? { tick, gone: true } : { tick, id, name: (event.name ?? '').slice(0, LONGEST_NAME), team: event.team ?? SPECTATORS, bot: !!event.bot, level: event.level ?? 1, ace: event.ace ?? 0 });
 			} else if (kind === 'chat') {
 				const person = event.player === undefined ? null : this.person(event.player, tick);
-				this.chat.push({ tick, name: (event.name ?? person?.name ?? '').slice(0, LONGEST_NAME), team: event.team ?? person?.team ?? 0, teamOnly: !!event.teamOnly, text: event.text ?? '' });
+				this.chat.push({ tick, name: (event.name ?? person?.name ?? '').slice(0, LONGEST_NAME), team: event.team ?? person?.team ?? 0, teamOnly: !!event.teamOnly || event.player === this.teamChat, text: event.text ?? '' });
+				this.teamChat = null;
 			} else if (kind === 'kill') {
 				const victim = this.named(event.victim ?? 0, tick);
 				if (!this.deaths.has(victim.id)) this.deaths.set(victim.id, []);
@@ -157,6 +159,9 @@ export class Match {
 			this.statsLeft -= rows.length;
 			if (this.statsLeft < 0) throw tooBig();
 			this.stats.push({ tick: event.tick, players: new Map(rows.map(([id, row]) => [Number(id), Array.from(NO_STATS, (_, i) => Number(row?.[i]) || 0)])) });
+		} else if (meta.altreplay === 'teamchat') {
+			// who says the next line, which is for the team only
+			this.teamChat = Number(Object.keys(meta.data)[0]);
 		} else if (meta.altreplay === 'ping' || meta.altreplay === 'rating') {
 			const saved = meta.altreplay === 'ping' ? this.pings : this.ratings;
 			for (const [id, told] of Object.entries(meta.data)) {
