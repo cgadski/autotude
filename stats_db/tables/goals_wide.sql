@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS goals_wide (
 
 CREATE INDEX IF NOT EXISTS idx_goals_wide ON goals (replay_key, tick);
 
+CREATE TABLE IF NOT EXISTS goal_points (stem TEXT, tick INTEGER, team INTEGER, points INTEGER);
+
 INSERT INTO goals_wide
 WITH goal_spans AS (
     SELECT replay_key, player_key, team, tick,
@@ -81,8 +83,14 @@ extra_points AS (
         AND before.goal_tick = g.tick
 )
 SELECT g.replay_key, g.player_key, g.tick, g.team,
-    coalesce(x.points, 1) AS points
+    coalesce(x.points, old.points, 1) AS points
 FROM goal_spans g
+JOIN replays r USING (replay_key)
+-- old recordings have no score updates
+LEFT JOIN goal_points old
+    ON old.stem = r.stem
+    AND old.team = g.team
+    AND old.tick = g.tick
 LEFT JOIN extra_points x
     ON x.replay_key = g.replay_key
     AND x.team = g.team

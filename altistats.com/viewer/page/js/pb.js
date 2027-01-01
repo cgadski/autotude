@@ -182,7 +182,7 @@ function event(reader, hasMap) {
 		if (type !== 2 || (field === 2 && hasMap)) return false;
 		if (field === 1) found = { kind: 'chat', ...simple(reader.block(), { 1: 'player', 2: 'text', 1000: 'name', 1001: 'team', 1002: 'teamOnly' }) };
 		else if (field === 2) found = mapLoad(reader.block());
-		else if (field === 3) found = { kind: 'player', ...simple(reader.block(), { 1: 'id', 2: 'name', 3: 'team', 1000: 'bot' }) };
+		else if (field === 3) found = { kind: 'player', ...simple(reader.block(), { 1: 'id', 2: 'name', 3: 'team', 4: 'level', 5: 'ace', 1000: 'bot' }) };
 		else if (field === 4) found = { kind: 'left', ...simple(reader.block(), { 1: 'id' }) };
 		else if (field === 6) found = people(reader.block(), 'goal', 2, 'players', { 1000: 'team' });
 		else if (field === 7) found = people(reader.block(), 'kill', 1001, 'assists', { 1: 'killer', 2: 'victim', 1000: 'turretTeam' });

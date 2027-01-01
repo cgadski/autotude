@@ -38,7 +38,6 @@
 	<section id="end" hidden aria-label="End of the match"></section>
 	<div id="score"></div>
 
-	<section id="people" class="window" aria-label="Players"><h2><button id="fold" aria-expanded="true">Players</button></h2><div class="content"></div></section>
 	<ol id="kills" class="lines" aria-label="Kill log"></ol>
 	<ol id="latest" class="lines" aria-label="Latest chat"></ol>
 
@@ -63,6 +62,7 @@
 				<button class="games" aria-pressed="false">Games</button>
 				<button id="scoresButton" data-key="Tab">Scoreboard</button>
 				<button id="chatButton" data-key="T">Goals and Chat</button>
+				<button id="infoButton">Match Info</button>
 			</div>
 			<div>
 				<button id="optionsButton">Options</button>
@@ -79,10 +79,10 @@
 
 	<section id="board" class="window" hidden aria-label="Scoreboard"><h2><button class="close" title="Close">Scoreboard</button></h2><div class="content"></div></section>
 
+	<section id="people" class="window" hidden aria-label="Watch"><h2><button class="close" title="Close">Watch</button></h2><div class="content"></div></section>
 	<section id="pick" class="window" hidden aria-label="Games"><h2><button class="close" title="Close">Games</button></h2><div class="content"></div></section>
 	<a id="next" class="button" hidden>Next Game</a>
 
-	<output id="watched"></output>
 	<output id="notice"></output>
 	<button id="back">Show UI</button>
 	<section id="bar">
@@ -92,13 +92,14 @@
 		<div id="timeline" role="slider" tabindex="0" aria-label="Time in the match" aria-valuemin="0"><div id="marks"></div><div id="bookmarks"></div><div id="knob"></div><output id="hover" hidden></output></div>
 		<output id="total"></output>
 		<button id="speed" title="Speed">1x</button>
-		<button id="camera" title="Camera">Ball</button>
+		<button id="camera" title="Who to watch" aria-pressed="false">Ball</button>
 		<button id="zoom" title="100% is the normal view of the game. Click for the view the players had.">Zoom 100%</button>
 		<button id="soundButton" aria-pressed="false">Sound</button>
 		<button id="showButton">Menu</button>
 	</section>
 </div>
 <dialog id="keys" class="window" aria-label="Keys"><h2><button class="close" title="Close">Keys</button></h2><div class="content"></div></dialog>
+<dialog id="info" class="window" aria-label="Match Info"><h2><button class="close" title="Close">Match Info</button></h2><div class="content"><dl></dl></div></dialog>
 <dialog id="options" class="window" aria-label="Options"><h2><button class="close" title="Close">Options</button></h2><div class="content">
 	<section id="ui">
 		<h3>UI</h3>

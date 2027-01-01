@@ -78,6 +78,7 @@ export class Match {
 		this.statsLeft = MOST_STATS;
 		const points = {};
 		const settled = new Set(events.filter(event => event.kind === 'score').map(event => `${event.tick} ${event.team}`));
+		this.saysScore = settled.size > 0;
 		for (const event of events) {
 			const { kind, tick } = event;
 			if (kind === 'map' && !this.map) {
@@ -90,7 +91,7 @@ export class Match {
 				}
 				const history = this.people.get(id);
 				if (kind === 'left' && history.at(-1)?.gone) continue;
-				history.push(kind === 'left' ? { tick, gone: true } : { tick, id, name: (event.name ?? '').slice(0, LONGEST_NAME), team: event.team ?? SPECTATORS, bot: !!event.bot });
+				history.push(kind === 'left' ? { tick, gone: true } : { tick, id, name: (event.name ?? '').slice(0, LONGEST_NAME), team: event.team ?? SPECTATORS, bot: !!event.bot, level: event.level ?? 1, ace: event.ace ?? 0 });
 			} else if (kind === 'chat') {
 				const person = event.player === undefined ? null : this.person(event.player, tick);
 				this.chat.push({ tick, name: (event.name ?? person?.name ?? '').slice(0, LONGEST_NAME), team: event.team ?? person?.team ?? 0, teamOnly: !!event.teamOnly, text: event.text ?? '' });
@@ -217,16 +218,6 @@ export class Match {
 		return saved ? id => (this.joinedAt(id, tick) <= saved.tick && saved.players.get(id)) || {} : null;
 	}
 
-	// deaths by nobody else's hand
-	crashesAt(tick) {
-		const counted = new Map();
-		for (const { tick: when, killer, turretTeam, victim } of this.kills) {
-			if (when > tick) break;
-			if (!killer && !turretTeam && when >= this.joinedAt(victim.id, tick)) counted.set(victim.id, (counted.get(victim.id) ?? 0) + 1);
-		}
-		return id => counted.get(id) ?? 0;
-	}
-
 	// when whoever had this number before left the game, or -1
 	joinedAt(id, tick) {
 		return this.people.get(id)?.findLast(person => person.gone && person.tick <= tick)?.tick ?? -1;
@@ -246,6 +237,18 @@ export class Match {
 
 	killedAt(id, tick) {
 		return at(this.deaths.get(id) ?? [], tick + 2)?.tick > tick - 3;
+	}
+
+	// recordings until August 2025 don't say which goals are worth two points: worth gives them, by "tick team"
+	scoreAgain(worth) {
+		if (this.saysScore) return false;
+		const points = {};
+		this.scores = this.goals.filter(goal => plays(goal.team)).map(({ tick, team }) => {
+			points[team] = (points[team] ?? 0) + (worth.get(`${tick} ${team}`) ?? 1);
+			return { tick, points: { ...points } };
+		});
+		for (const goal of this.goals) goal.points = this.pointsAt(goal.tick);
+		return true;
 	}
 
 	pointsAt(tick) {

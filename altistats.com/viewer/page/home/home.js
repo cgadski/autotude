@@ -521,6 +521,14 @@ export async function ended(on) {
 }
 
 // to the page of the game that plays, or home from a file of one's own
+// for the replay of a game: everybody's page here and ladder rating before the game, by the name in the recording, and what the goals were worth
+export async function about(stem) {
+	const game = await oneGame(stem);
+	return game && {
+		people: Object.fromEntries(game.people.map(([name, player, rating]) => [name, { page: address({ p: 'players', player }), rating }])),
+		goals: new Map(game.parts.map(({ tick, team, points }) => [`${tick} ${team}`, points])),
+	};
+}
 export const leave = () => go(viewer.source() ? address(pageOf(viewer.source().replace(/\.pb$/, ''))) : '?');
 
 export function start(given) {

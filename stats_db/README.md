@@ -30,6 +30,12 @@ Some views are defined in `views/`. Per-player statistics are defined in `stats/
 
 **spawns**, **kills**, **goals**, **possession**, **messages**, **damage**: Self-explanatory. Players are referenced by (replay_key, player_key).
 
+### from the ladder (loaded from `csv/`)
+
+**ladder_ratings**: The rating a player had before a ladder game and how it changed, from the player pages on planeball.com. One `player_key` per player.
+
+**goal_points**: The goals worth more than one point in the games from before replays had score updates (until August 2025). A shot from outside the arc, about 300 from the goal, is worth two.
+
 ### computed tables (produced by scripts from `tables/`)
 
 **handles**: Maps `handle_key` to handle strings. Each row is meant to be a player identity. Handles can be manually assigned by `custom_handles.csv`. More than one vapor can be assigned to the same handle.

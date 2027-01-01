@@ -91,10 +91,11 @@ def one_game(db, key, season):
         parts.append([tick, team, name_of, points, *ball, *shot])
         since = tick
 
+    people = db.execute("SELECT nick, handle, rating FROM temp.person WHERE replay_key = ?", (key,)).fetchall()
     teams = dict(db.execute("SELECT player_key, team FROM players WHERE replay_key = ?", (key,)))
     return {
         "map": name, "start": start, "ticks": ticks, "points": [left, right], "winner": winner, "season": season,
-        "players": players, "parts": parts, "kills": [[*pair, count] for pair, count in sorted(counts.items())],
+        "players": players, "people": people, "parts": parts, "kills": [[*pair, count] for pair, count in sorted(counts.items())],
         "chat": [[tick, names.get(player), teams.get(player), text] for tick, player, text in messages if player is not None],
     }
 
@@ -108,6 +109,16 @@ def write_games(db, folder):
     for key, name in db.execute("SELECT DISTINCT replay_key, handle FROM player_key_handle JOIN handles USING (handle_key) ORDER BY 1, 2"):
         if key in marks:
             marks[key] = zlib.crc32(name.encode(), marks[key])
+    # the names that everybody had in a game, whose they are, and the ladder rating before it
+    db.execute("""CREATE TEMP TABLE temp.person AS
+        WITH rated AS (SELECT replay_key, handle_key, max(rating) AS rating FROM ladder_ratings JOIN replays USING (stem)
+            JOIN player_key_handle USING (replay_key, player_key) GROUP BY 1, 2)
+        SELECT DISTINCT replay_key, nick, handle, rating FROM players JOIN player_key_handle USING (replay_key, player_key)
+        JOIN handles USING (handle_key) LEFT JOIN rated USING (replay_key, handle_key) WHERE team IN (3, 4)""")
+    db.execute("CREATE INDEX temp.person_replay ON person (replay_key)")
+    for row in db.execute("SELECT replay_key, nick, handle, rating FROM temp.person ORDER BY 1, 2, 3"):
+        if row[0] in marks:
+            marks[row[0]] = zlib.crc32(repr(row).encode(), marks[row[0]])
     try:
         with open(os.path.join(folder, "made.json"), encoding="utf-8") as file:
             before = json.load(file)

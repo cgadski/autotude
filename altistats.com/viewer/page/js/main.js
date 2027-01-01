@@ -1,7 +1,7 @@
 // The page: opens replays, keeps the time, and fills the windows around the match.
 import { isPlane, Match, SPECTATORS, TICKS } from './match.js';
 import { ReplayError } from './pb.js';
-import { hdPossible, loadArt, perkPictures, setHd } from './art.js';
+import { hdPossible, loadArt, setHd } from './art.js';
 import { choice, choose, COLOURS, onColours, setTeams, teamOf } from './colours.js';
 import { EndScreen } from './end.js';
 import { Sound } from './sound.js';
@@ -14,14 +14,14 @@ const { replays: REPLAYS, exit: EXIT, home: HOME } = document.documentElement.da
 const SPEEDS = [[0.25, '1/4x'], [0.5, '1/2x'], [1, '1x'], [2, '2x'], [4, '4x']];
 const IDLE_MS = 2500;
 const LEVELS = ['Full', 'Planes Only', 'None'];
-const CAMERAS = [['chase', 'Chase'], ['ball', 'Ball'], ['free', 'Free'], ['map', 'Whole Map']];
-const DISPLAYS = [['names', 'Player names'], ['bars', 'Bars', 'Throttle, health and energy'], ['keys', 'Held keys', 'Only newer files have them'], ['trail', 'Ball trail'], ['people', 'Player list'], ['kills', 'Kill log'], ['latest', 'Chat'], ['hd', 'HD pictures'], ['skins', 'Skins', 'Only newer files have them'], ['smooth', 'Smooth lag', 'Takes out the jumps of players with a slow connection. The ring shows where they were before']];
+const CAMERAS = { chase: 'Player', ball: 'Ball', free: 'Free', map: 'Whole Map' };
+const DISPLAYS = [['names', 'Player names'], ['bars', 'Bars', 'Throttle, health and energy'], ['keys', 'Held keys', 'Only newer files have them'], ['trail', 'Ball trail'], ['kills', 'Kill log'], ['latest', 'Chat'], ['hd', 'HD pictures'], ['skins', 'Skins', 'Only newer files have them'], ['smooth', 'Smooth lag', 'Takes out the jumps of players with a slow connection. The ring shows where they were before']];
 // [the keys, what they do]; a list of names is one row
 const KEY_HELP = {
 	Time: [[['Space'], 'Play or pause'], [['J', 'L'], '\u2153 second back or forward'], [['Shift', 'J', 'L'], '2 seconds back or forward'], [['[', ']'], '10 seconds back or forward'], [[',', '.'], 'One frame back or forward'], [['-', '+'], 'Slower or faster']],
 	'Jump To': [[['G'], 'Next goal'], [['V'], 'Next kill'], [['N'], 'Next bookmark'], [['Shift'], 'Hold it for the one before'], [['B'], 'Set or remove a bookmark']],
 	Camera: [[['C'], 'Follow the ball or a plane'], [['Z', 'X'], 'Previous or next player'], [['1', '9'], 'Follow this player'], [['F'], 'Whole map'], [['\u2190', '\u2191', '\u2193', '\u2192'], 'Move'], [['PgUp', 'PgDn'], 'Zoom'], [['Home'], 'Normal zoom']],
-	'Show or Hide': [[['Tab'], 'Scoreboard'], [['T'], 'Goals and chat'], [['S'], 'Player list'], [['E'], 'Bars'], [['O'], 'Held keys'], [['U'], 'Hide more of the UI'], [['Esc'], 'Menu, or close a window'], [['M'], 'Sound'], [['H'], 'This window']],
+	'Show or Hide': [[['Tab'], 'Scoreboard'], [['T'], 'Goals and chat'], [['S'], 'Choose who to watch'], [['E'], 'Bars'], [['O'], 'Held keys'], [['U'], 'Hide more of the UI'], [['Esc'], 'Menu, or close a window'], [['M'], 'Sound'], [['H'], 'This window']],
 	Mouse: [[['Drag'], 'Move'], [['Wheel'], 'Zoom; press it for normal zoom'], [['Click'], 'Follow a plane']],
 	Touch: [[['Tap'], 'Pause, or follow a plane'], [['Swipe'], 'Back or forward (moves the map if the camera is Free)'], [['Pinch'], 'Zoom']],
 };
@@ -41,7 +41,7 @@ const MOST_MARKS = 300;
 const MOST_LINES = 2000;
 
 const view = new View($('screen'));
-const shown = { names: true, people: true, bars: true, keys: false, kills: true, latest: true, trail: true, hd: hdPossible, skins: true, smooth: true };
+const shown = { names: true, bars: true, keys: false, kills: true, latest: true, trail: true, hd: hdPossible, skins: true, smooth: true };
 const sound = new Sound(view);
 const end = new EndScreen($('end'), make, view, sound);
 let match = null;
@@ -59,10 +59,11 @@ let hadEnded = false;
 let loading = 0;
 const keys = new Set();
 const written = new Map();
-const perks = new Map();
 let story = [];
 let bookmarks = [];
 let seeking = null;
+// the page and the ladder rating before the match of every player, by name
+let known = {};
 
 // --- small helpers ---
 
@@ -151,7 +152,6 @@ function begin(start) {
 	$('start').hidden = true;
 	$('player').hidden = false;
 	written.clear();
-	perks.clear();
 	view.open(match, art);
 	match.smoothing = shown.smooth;
 	end.open(match);
@@ -172,9 +172,23 @@ function begin(start) {
 	story = [...match.chat, ...match.goals].sort((a, b) => a.tick - b.tick);
 	jump(start ?? match.firstFlight - TICKS);
 	bookmarks = source ? rememberedBookmarks() : [];
+	askHome();
 	showBookmarks();
 	setSpeed(1);
 	setPlaying(true);
+}
+
+async function askHome() {
+	const now = match;
+	known = {};
+	const found = source && await home?.about(source.replace(/\.pb$/, '')).catch(() => null);
+	if (match !== now || !found) return;
+	known = found.people;
+	if (match.scoreAgain(found.goals)) {
+		written.clear();
+		end.open(match);
+		showMarks();
+	}
 }
 
 function showMarks() {
@@ -293,7 +307,6 @@ function setCamera(mode) {
 		lastFollowed = followed = [followed, lastFollowed].find(id => here.includes(id)) ?? here[0] ?? null;
 	}
 	if (mode === 'ball' || mode === 'map') followed = null;
-	$('camera').textContent = CAMERAS.find(([known]) => known === mode)[1];
 }
 
 function follow(id) {
@@ -367,15 +380,13 @@ function followNext(back) {
 // --- windows ---
 
 function fillWindows() {
-	const planes = new Map(view.scene.objects.filter(isPlane).map(plane => [plane.owner, plane]));
-	for (const [id, plane] of planes) perks.set(id, perkPictures(plane));
+	const alive = new Set(view.scene.objects.filter(isPlane).map(plane => plane.owner));
 	fillScore();
-	$('people').hidden = !shown.people || !$('board').hidden;
-	if (!$('people').hidden) fillPeople(planes);
+	if (!$('people').hidden) fillPeople(alive);
 	fillKills();
 	if ($('chat').hidden) fillLatest();
 	else fillChat();
-	if (!$('board').hidden) fillBoard();
+	if (!$('board').hidden) fillBoard(alive);
 	$('player').classList.toggle('idle', isIdle());
 	$('knob').style.left = (100 * tick) / Math.max(1, match.length - 1) + '%';
 	$('played').textContent = timeOf(tick);
@@ -386,7 +397,7 @@ function fillWindows() {
 	$('zoom').classList.toggle('changed', zoomed !== Math.round(100 / match.viewSizeAt(tick)));
 	$('zoom').classList.toggle('full', zoomed === 100);
 	const watched = camera === 'chase' && match.person(followed, tick);
-	$('watched').textContent = watched ? 'Chasing ' + watched.name : '';
+	$('camera').textContent = watched ? watched.name : CAMERAS[camera];
 	view.covered = $('bar').offsetHeight;
 	document.documentElement.style.setProperty('--bar', view.covered + 'px');
 }
@@ -403,29 +414,28 @@ function fillScore() {
 	$('score').hidden = !$('score').childElementCount;
 }
 
-function fillPeople(planes) {
+// who the camera follows; opens above the button in the bar
+function fillPeople(alive) {
 	const list = players();
-	const watching = spectators();
-	const points = match.pointsAt(tick);
-	const statsOf = match.statsAt(tick);
 	const content = $('people').querySelector('.content');
-	const names = people => people.map(({ id, name, team }) => [id, name, team]);
-	fill(content, [names(list), names(watching), points, followed, list.map(person => statsOf(person.id).slice(0, 3))], () => {
-		const rows = [];
+	fill(content, [list.map(({ id, name, team }) => [id, name, team]), camera, followed, hasBall()], () => {
+		const row = (props, label, on, choose) => make('button', { ...props, 'aria-pressed': on, onclick: () => {
+			choose();
+			toggle('people', 'camera', false);
+		} }, label);
+		const rows = [hasBall() && row({ 'data-key': 'C' }, CAMERAS.ball, camera === 'ball', () => setCamera('ball')), row({ 'data-key': 'F' }, CAMERAS.map, camera === 'map', () => setCamera('map'))].filter(Boolean);
 		for (const team of new Set(list.map(person => person.team))) {
-			rows.push(make('div', { className: 'team', team }, make('span', {}, teamOf(team).name), make('span', {}, String(points[team] ?? ''))));
-			for (const person of list.filter(other => other.team === team)) {
-				const [kills, assists, deaths] = statsOf(person.id);
-				rows.push(make('button', { className: 'person', team, onclick: () => follow(person.id), 'aria-pressed': person.id === followed, 'data-player': person.id, title: assists === null ? 'Kills, deaths' : 'Kills, assists, deaths' },
-					make('span', { className: 'name' }, person.name), make('span', { className: 'kills' }, String(kills)), assists === null ? null : make('span', {}, String(assists)), make('span', { className: 'deaths' }, String(deaths))));
-			}
+			rows.push(make('hr'), ...list.filter(person => person.team === team).map(({ id, name }) => row({ className: 'person', team, 'data-player': id }, name, camera === 'chase' && id === followed, () => follow(id))));
 		}
-		if (watching.length) rows.push(make('div', { className: 'watching' }, make('b', {}, `Spectators(${watching.length}): `), watching.map(person => person.name).join(', ')));
 		return rows;
 	});
-	for (const row of content.querySelectorAll('[data-player]')) {
-		row.classList.toggle('dead', !planes.has(Number(row.dataset.player)));
-	}
+	markDead(content, alive);
+	const { left, width } = $('camera').getBoundingClientRect();
+	$('people').style.left = Math.max(4, Math.min(view.width - $('people').offsetWidth - 4, left + width / 2 - $('people').offsetWidth / 2)) + 'px';
+}
+
+function markDead(window, alive) {
+	for (const row of window.querySelectorAll('[data-player]')) row.classList.toggle('dead', !hadEnded && !alive.has(Number(row.dataset.player)));
 }
 
 function fillKills() {
@@ -482,54 +492,62 @@ function fillChat() {
 	if (changed && atEnd) box.scrollTop = box.scrollHeight;
 }
 
-// only in recordings with the server's own numbers, once the round is over
-const ROUND = [['damageDealt', 'Damage', 'Damage dealt: 100 is one whole plane', Math.round], ['damageReceived', 'Taken', 'Damage taken: 100 is one whole plane', Math.round],
-	['damageToBuildings', 'Buildings', 'Damage to buildings', Math.round], ['possession', 'Ball', 'Time with the ball', value => timeOf(value * TICKS)],
-	['longestLife', 'Life', 'Longest life', value => timeOf(value * TICKS)], ['killStreak', 'Streak', 'Most kills in one life', String], ['multikill', 'Multi', 'Best multikill', String]];
+// green up to 50 ms, red from 200
+const pingColour = ping => `hsl(${120 - 120 * Math.min(1, Math.max(0, (ping - 50) / 150))} 100% 50%)`;
 
-function fillBoard() {
+function fillBoard(alive) {
 	const awardsOf = match.awardsAt(tick);
-	const counted = match.statsAt(tick);
-	const statsOf = id => {
-		const { assists, experience } = awardsOf?.(id) ?? {};
-		return counted(id).map((value, column) => value ?? (column === 1 ? assists : column === 5 ? experience : null) ?? null);
-	};
-	const list = players().map(person => ({ person, stats: statsOf(person.id), round: awardsOf?.(person.id) ?? {}, chosen: perks.get(person.id) ?? perkPictures(end.planeOf(person.id)) }));
+	const statsOf = match.statsAt(tick);
+	const goals = hasBall();
+	const list = players().map(person => {
+		const [kills, assists, deaths, scored, helped, , ping] = statsOf(person.id);
+		return { person, kills, assists: assists ?? awardsOf?.(person.id).assists ?? null, deaths, scored, helped, ping, rating: known[person.name]?.rating ?? null };
+	}).sort((a, b) => (goals ? b.scored - a.scored : 0) || b.kills - a.kills || a.deaths - b.deaths);
 	const points = match.pointsAt(tick);
 	const watching = spectators().map(person => person.name);
-	const crashesOf = match.crashesAt(tick);
-	fill($('board').querySelector('.content'), [list, points, watching, match.serverAt(tick), list.map(({ person }) => crashesOf(person.id))], () => {
-		const teams = [...new Set(list.map(({ person }) => person.team))];
-		const goals = hasBall();
-		const has = column => list.some(({ stats }) => stats[column] !== null);
-		const extra = ROUND.filter(([name]) => list.some(({ round }) => (name === 'damageToBuildings' ? round[name] : round[name] !== undefined)));
-		const header = team => make('div', { team }, make('b', {}, teamOf(team).name), `${list.filter(({ person }) => person.team === team).length} Players`, make('b', {}, String(points[team] ?? '')));
-		const table = team => make('table', {}, make('tr', {}, make('th', {}, 'Name'), ...(goals ? [make('th', {}, 'Goals'), make('th', { title: 'Goal assists' }, 'Assists')] : []),
-			make('th', {}, 'Kills'), has(1) ? make('th', { title: 'Kill assists' }, 'Helped') : null, make('th', {}, 'Deaths'), make('th', { title: 'Deaths without an enemy' }, 'Crashes'), ...extra.map(([, label, title]) => make('th', { title }, label)), make('th', { className: 'perks' }, 'Perks'), has(5) ? make('th', {}, 'XP') : null, has(6) ? make('th', {}, 'Ping') : null),
-		...list.filter(({ person }) => person.team === team).sort((a, b) => (goals ? b.stats[3] - a.stats[3] : 0) || b.stats[0] - a.stats[0]).map(({ person, stats, round, chosen }) => make('tr', { team },
-			make('td', {}, person.name), ...(goals ? [make('td', {}, String(stats[3])), make('td', {}, String(stats[4]))] : []), make('td', { className: 'kills' }, String(stats[0])), has(1) ? make('td', { className: 'assists' }, String(stats[1] ?? '')) : null,
-			make('td', { className: 'deaths' }, String(stats[2])), make('td', { className: 'crashes' }, String(crashesOf(person.id))), ...extra.map(([name, , , show]) => make('td', { className: 'round' }, round[name] === undefined ? '' : String(show(round[name])))), make('td', { className: 'perks' }, ...chosen.map(perk => art.common.icon(perk, 28))),
-			has(5) ? make('td', { className: 'xp' }, String(stats[5] ?? '')) : null, has(6) ? make('td', { className: 'ping' }, person.bot ? 'bot' : String(stats[6])) : null)));
-		return [make('div', { className: 'teams' }, ...teams.map(header)), make('div', { className: extra.length ? 'lists wide' : 'lists' }, ...teams.map(table)), make('footer', {}, ...aboutServer(watching))];
+	const content = $('board').querySelector('.content');
+	fill(content, [list, points, watching, followed, known], () => {
+		const has = name => list.some(row => row[name] !== null);
+		const links = list.some(({ person }) => known[person.name]);
+		const profile = name => known[name] && make('a', { href: known[name].page, target: '_blank', title: `Open the profile of ${name}`, 'aria-label': `Open the profile of ${name}`, onclick: event => event.stopPropagation() });
+		const cell = (className, value) => make('td', { className }, String(value ?? ''));
+		const table = team => {
+			const rows = list.filter(({ person }) => person.team === team);
+			return make('div', {}, make('div', { className: 'team', team }, make('b', {}, teamOf(team).name), `${rows.length} Player${rows.length === 1 ? '' : 's'}`, make('b', {}, String(points[team] ?? ''))),
+				make('table', {}, make('thead', {}, make('tr', {}, has('rating') ? make('th', { className: 'rating', title: 'Ladder rating before this game' }, 'Rating') : null, make('th', { className: 'rank' }), make('th', { className: 'name' }, 'Name'), links ? make('th', { className: 'profile' }) : null,
+					make('th', { className: 'score', colSpan: has('assists') ? 3 : 2, title: has('assists') ? 'Kills, assists, deaths' : 'Kills, deaths' }, 'Score'),
+					goals ? make('th', { className: 'goals', colSpan: 2, title: 'Goals, goal assists' }, 'Goals') : null, has('ping') ? make('th', { className: 'ping' }, 'Ping') : null)),
+				make('tbody', {}, ...rows.map(({ person, kills, assists, deaths, scored, helped, ping, rating }) => make('tr', { team, 'data-player': person.id, className: person.id === followed ? 'followed' : '', onclick: () => follow(person.id) },
+					has('rating') ? cell('rating', rating) : null, make('td', { className: 'rank' }, badge(person)), cell('name', person.name), links ? make('td', { className: 'profile' }, profile(person.name)) : null, cell('kills', kills), has('assists') ? cell('assists', assists) : null, cell('deaths', deaths),
+					goals ? cell('scored', scored) : null, goals ? cell('assists', helped) : null,
+					has('ping') ? make('td', { className: 'ping', style: person.bot ? '' : `color:${pingColour(ping)}` }, person.bot ? 'bot' : String(ping ?? '')) : null)))));
+		};
+		return [make('div', { className: has('assists') ? 'teams helped' : 'teams' }, ...[...new Set(players().map(person => person.team))].map(table)), watching.length ? make('footer', {}, make('b', {}, `Spectators(${watching.length}): `), watching.join(', ')) : null].filter(Boolean);
 	});
+	markDead(content, alive);
 }
 
-function aboutServer(watching) {
+// the first levels of the 18 rank badges; an ace rank has its own
+const RANKS = [1, 5, 10, 15, 20, 23, 26, 29, 34, 37, 40, 43, 46, 49, 52, 55, 57, 59];
+const badge = ({ level, ace }) => make('img', { src: `ui/ranks/${ace > 0 && ace <= 10 ? 'ace' + ace : Math.max(1, RANKS.filter(first => first <= level).length)}.png`, alt: '', title: `Level ${level}${ace ? `, ace rank ${ace}` : ''}` });
+
+function fillInfo() {
 	const server = match.serverAt(tick);
 	const words = name => name.replace(/Percent$/, '').replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, letter => letter.toUpperCase());
-	const value = (name, setting) => (typeof setting === 'boolean' ? (setting ? 'yes' : 'no') : setting + (name.endsWith('Percent') ? '%' : ''));
-	const facts = [[watching.length ? `Spectators(${watching.length})` : null, watching.join(', ')], ['Server', server?.name ?? match.server], ['Map', match.mapName], ['Match', server?.matchId], ['Played', match.date?.toLocaleString()]];
-	const settings = (server?.settings ?? []).filter(([, setting]) => setting !== '').map(([name, setting]) => [words(name), value(name, setting)]);
-	return [...facts.filter(([name, fact]) => name && fact).map(([name, fact]) => make('div', {}, make('b', {}, name + ': '), fact)),
-		settings.length ? make('div', {}, ...settings.flatMap(([name, setting], i) => [make('b', {}, `${i ? ', ' : ''}${name}: `), String(setting)])) : null].filter(Boolean);
+	const value = (name, setting) => (typeof setting === 'boolean' ? (setting ? 'Yes' : 'No') : setting + (name.endsWith('Percent') ? '%' : ''));
+	const facts = [['Server', server?.name ?? match.server], ['Map', match.mapName], ['Match', server?.matchId], ['Played', match.date?.toLocaleString()],
+		...(server?.settings ?? []).filter(([, setting]) => setting !== '').map(([name, setting]) => [words(name), value(name, setting)])];
+	$('info').querySelector('dl').replaceChildren(...facts.filter(([, fact]) => fact).map(([name, fact]) => make('div', {}, make('dt', {}, name), make('dd', {}, fact))));
 }
 
 // --- controls ---
 
+// the menu and the list of who to watch go away when something else opens
+const POPUPS = { show: 'showButton', people: 'camera' };
 function toggle(window, button, on = $(window).hidden) {
 	$(window).hidden = !on;
 	press($(button), on);
-	if (window !== 'show' && on) toggle('show', 'showButton', false);
+	if (on) for (const [other, its] of Object.entries(POPUPS)) if (other !== window && !$(other).hidden) toggle(other, its, false);
 }
 
 // kept for the next visit; a browser that keeps nothing just starts with the usual ones
@@ -545,18 +563,6 @@ function remembered(name) {
 	} catch {
 		return null;
 	}
-}
-
-function fold(on) {
-	$('people').classList.toggle('folded', on);
-	$('fold').setAttribute('aria-expanded', !on);
-}
-
-function toggleFold() {
-	const on = shown.people && !$('people').classList.contains('folded');
-	if (!shown.people) setShown('people', true);
-	fold(on);
-	remember('playersFolded', on);
 }
 
 function toggleSound() {
@@ -619,13 +625,9 @@ function setLevel(value) {
 let lastTouched = 0;
 const touched = () => (lastTouched = performance.now());
 for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(type, touched);
-const isIdle = () => (playing || level) && performance.now() - lastTouched > IDLE_MS && (level || $('show').hidden && $('chat').hidden && ($('pick')?.hidden ?? true) && !$('bar').matches(':hover'));
+const isIdle = () => (playing || level) && performance.now() - lastTouched > IDLE_MS && (level || $('show').hidden && $('people').hidden && $('chat').hidden && ($('pick')?.hidden ?? true) && !$('bar').matches(':hover'));
 
 const fullScreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
-const nextCamera = () => {
-	const usable = CAMERAS.map(([mode]) => mode).filter(mode => mode !== 'ball' || hasBall());
-	setCamera(usable[(usable.indexOf(camera) + 1) % usable.length]);
-};
 const leave = () => home ? home.leave() : (location.href = EXIT && source ? EXIT + encodeURIComponent(source.replace(/\.pb$/, '')) : location.pathname);
 
 // the list of games next to the match
@@ -644,6 +646,10 @@ const openWindow = id => () => {
 	$(id).showModal();
 };
 const showKeys = openWindow('keys');
+const showInfo = () => {
+	fillInfo();
+	openWindow('info')();
+};
 
 function fillColours() {
 	const pick = (what, label, more = []) => {
@@ -740,7 +746,7 @@ const KEYS = {
 	c: () => setCamera(camera === 'ball' || !hasBall() ? 'chase' : 'ball'),
 	f: () => setCamera('map'),
 	Home: gameZoom,
-	s: toggleFold,
+	s: () => toggle('people', 'camera'),
 	t: () => toggle('chat', 'chatButton'),
 	e: () => setShown('bars', !shown.bars),
 	o: () => setShown('keys', !shown.keys),
@@ -757,6 +763,7 @@ const KEYS = {
 function escape() {
 	if (level) setLevel(0);
 	else if (!$('board').hidden) toggle('board', 'scoresButton', false);
+	else if (!$('people').hidden) toggle('people', 'camera', false);
 	else if (!$('show').hidden) toggle('show', 'showButton', false);
 	else if (!$('chat').hidden) toggle('chat', 'chatButton', false);
 	else if (home && !$('pick').hidden) pick(false);
@@ -873,9 +880,10 @@ fillColours();
 showColours();
 for (const dialog of document.querySelectorAll('dialog')) dialog.onclick = event => (event.target === dialog || event.target.closest('.close')) && dialog.close();
 for (const [button, id] of [['keysButton', 'keys'], ['startKeys', 'keys'], ['optionsButton', 'options'], ['startColours', 'options']]) $(button).onclick = openWindow(id);
+$('infoButton').onclick = showInfo;
 $('play').onclick = () => setPlaying(!playing);
 $('speed').onclick = () => setSpeed(SPEEDS[(SPEEDS.findIndex(([value]) => value === speed) + 1) % SPEEDS.length][0]);
-$('camera').onclick = nextCamera;
+$('camera').onclick = () => toggle('people', 'camera');
 $('zoom').onclick = gameZoom;
 $('levels').append(...LEVELS.map((label, i) => make('button', { onclick: () => setLevel(i) }, label)));
 $('scoresButton').onclick = () => toggle('board', 'scoresButton');
@@ -884,7 +892,7 @@ $('showButton').onclick = () => toggle('show', 'showButton');
 $('show').addEventListener('click', event => event.target.closest('.content button') && toggle('show', 'showButton', false));
 $('full').onclick = fullScreen;
 $('back').onclick = () => setLevel(0);
-for (const [window, button] of [['chat', 'chatButton'], ['show', 'showButton'], ['board', 'scoresButton']]) $(window).querySelector('.close').onclick = () => toggle(window, button, false);
+for (const [window, button] of [['chat', 'chatButton'], ['show', 'showButton'], ['board', 'scoresButton'], ['people', 'camera']]) $(window).querySelector('.close').onclick = () => toggle(window, button, false);
 $('swatches').append(...FLAT.map(([colour, name]) => make('button', { title: name, 'data-colour': colour, style: `--colour:${colour}`, onclick: () => setBackdrop(colour, false) })),
 	make('label', { title: 'Any color', 'data-colour': 'free' }, make('input', { id: 'free', type: 'color', value: '#595c61', oninput: event => setBackdrop(event.target.value, false) })));
 $('images').onchange = () => setBackdrop(flat, $('images').checked);
@@ -894,7 +902,6 @@ showBackdrop();
 if (hdPossible && remembered('hd') === 'false') setShown('hd', false);
 if (remembered('skins') === 'false') setShown('skins', false);
 if (!hdPossible) $('pictures').querySelector('[name=hd]').parentElement.hidden = true;
-$('fold').onclick = toggleFold;
 $('soundButton').onclick = toggleSound;
 $('volume').value = remembered('volume') ?? 60;
 $('volume').oninput = () => {
@@ -902,7 +909,6 @@ $('volume').oninput = () => {
 	if (sound.volume) sound.setVolume(Math.max(1, $('volume').value) / 100);
 	else toggleSound();
 };
-fold(remembered('playersFolded') !== 'false');
 // a browser needs a click before it plays sound, so the choice of the last visit starts with the first one
 if (remembered('sound') === 'true') addEventListener('pointerup', event => sound.volume || event.target === $('soundButton') || toggleSound(), { once: true });
 $('leave').onclick = leave;
@@ -948,6 +954,7 @@ if (address.has('f')) openLink(address.get('f'), number('t')).then(() => source 
 if (HOME) {
 	home = await import(HOME);
 	home.start({ make, close, source: () => source, open: openLink });
+	if (match) askHome();
 	for (const button of document.querySelectorAll('.games[aria-pressed]')) button.onclick = () => pick($('pick').hidden);
 	$('pick').querySelector('.close').onclick = () => pick(false);
 }
