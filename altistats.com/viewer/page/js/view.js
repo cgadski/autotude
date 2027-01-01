@@ -20,7 +20,7 @@ export class View {
 		this.canvas = canvas;
 		this.context = canvas.getContext('2d', { alpha: false });
 		this.camera = { x: 0, y: 0, zoom: 1 };
-		this.show = { names: true, bars: true, keys: false, trail: true, skins: true };
+		this.show = { keys: false, trail: true, skins: true };
 		this.bare = false;
 		this.covered = 0;
 		// a colour for behind the walls instead of the map's pictures: '#rrggbb', 'own' for the map's own, or null
@@ -97,7 +97,7 @@ export class View {
 		for (const { effect, age } of this.wrecks) this.drawName({ ...effect.plane, ...along(effect.path, age) }, true);
 		for (const plane of planes) {
 			this.drawName(plane);
-			if (this.show.bars) this.drawBars(plane, followed);
+			this.drawBars(plane, followed);
 			if (this.show.keys) this.drawKeys(plane);
 		}
 		for (const object of scene.objects) if (object.type === 14 || isCarrier(object)) this.drawArrow(object);
@@ -300,7 +300,7 @@ export class View {
 		const inset = 15;
 		if (point.x > 0 && point.y > 0 && point.x < this.width && point.y < this.height - this.covered) {
 			const away = (isPlane(object) ? radiusOf(object) + 14 : 17) * camera.zoom;
-			paint.arrow(point.x, point.y - away - (isPlane(object) && this.show.names ? 14 : 0), 90, size, object, type, true);
+			paint.arrow(point.x, point.y - away - (isPlane(object) ? 14 : 0), 90, size, object, type, true);
 			return;
 		}
 		const x = clamp(point.x, inset, this.width - inset);
@@ -319,7 +319,7 @@ export class View {
 		context.scale(size, size);
 		context.font = '15px Arial, Helvetica, sans-serif';
 		context.textAlign = 'center';
-		const name = this.show.names ? (match.person(plane.owner, this.tick)?.name ?? '') : '';
+		const name = match.person(plane.owner, this.tick)?.name ?? '';
 		const colour = this.nameColour;
 		context.fillStyle = colour;
 		context.strokeStyle = 'rgb(0 0 0 / .55)';

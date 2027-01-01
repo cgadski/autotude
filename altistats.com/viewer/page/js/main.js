@@ -13,15 +13,15 @@ const $ = id => document.getElementById(id);
 const { replays: REPLAYS, exit: EXIT, home: HOME } = document.documentElement.dataset;
 const SPEEDS = [[0.25, '1/4x'], [0.5, '1/2x'], [1, '1x'], [2, '2x'], [4, '4x']];
 const IDLE_MS = 2500;
-const LEVELS = ['Full', 'Planes Only', 'None'];
+const LEVELS = ['Full', 'Names and Bars', 'None'];
 const CAMERAS = { chase: 'Player', ball: 'Ball', free: 'Free', map: 'Whole Map' };
-const DISPLAYS = [['names', 'Player names'], ['bars', 'Bars', 'Throttle, health and energy'], ['keys', 'Held keys', 'Only newer files have them'], ['trail', 'Ball trail'], ['kills', 'Kill log'], ['latest', 'Chat'], ['hd', 'HD pictures'], ['skins', 'Skins', 'Only newer files have them'], ['smooth', 'Smooth lag', 'Takes out the jumps of players with a slow connection. The ring shows where they were before']];
+const DISPLAYS = [['keys', 'Held keys', 'Only newer files have them'], ['trail', 'Ball trail'], ['kills', 'Kill log'], ['latest', 'Chat'], ['hd', 'HD pictures'], ['skins', 'Skins', 'Only newer files have them'], ['smooth', 'Smooth lag', 'Takes out the jumps of players with a slow connection. The ring shows where they were before']];
 // [the keys, what they do]; a list of names is one row
 const KEY_HELP = {
 	Time: [[['Space'], 'Play or pause'], [['J', 'L'], '\u2153 second back or forward'], [['Shift', 'J', 'L'], '2 seconds back or forward'], [['[', ']'], '10 seconds back or forward'], [[',', '.'], 'One frame back or forward'], [['-', '+'], 'Slower or faster']],
 	'Jump To': [[['G'], 'Next goal'], [['V'], 'Next kill'], [['N'], 'Next bookmark'], [['Shift'], 'Hold it for the one before'], [['B'], 'Set or remove a bookmark']],
 	Camera: [[['C'], 'Follow the ball or a plane'], [['Z', 'X'], 'Previous or next player'], [['1', '9'], 'Follow this player'], [['F'], 'Whole map'], [['\u2190', '\u2191', '\u2193', '\u2192'], 'Move'], [['PgUp', 'PgDn'], 'Zoom'], [['Home'], 'Normal zoom']],
-	'Show or Hide': [[['Tab'], 'Scoreboard'], [['T'], 'Goals and chat'], [['S'], 'Choose who to watch'], [['E'], 'Bars'], [['O'], 'Held keys'], [['U'], 'Hide more of the UI'], [['Esc'], 'Menu, or close a window'], [['M'], 'Sound'], [['H'], 'This window']],
+	'Show or Hide': [[['Tab'], 'Scoreboard'], [['T'], 'Goals and chat'], [['S'], 'Choose who to watch'], [['O'], 'Held keys'], [['U'], 'Hide more of the UI'], [['Esc'], 'Menu, or close a window'], [['M'], 'Sound'], [['H'], 'This window']],
 	Mouse: [[['Drag'], 'Move'], [['Wheel'], 'Zoom; press it for normal zoom'], [['Click'], 'Follow a plane']],
 	Touch: [[['Tap'], 'Pause, or follow a plane'], [['Swipe'], 'Back or forward (moves the map if the camera is Free)'], [['Pinch'], 'Zoom']],
 };
@@ -41,7 +41,7 @@ const MOST_MARKS = 300;
 const MOST_LINES = 2000;
 
 const view = new View($('screen'));
-const shown = { names: true, bars: true, keys: false, kills: true, latest: true, trail: true, hd: hdPossible, skins: true, smooth: true };
+const shown = { keys: false, kills: true, latest: true, trail: true, hd: hdPossible, skins: true, smooth: true };
 const sound = new Sound(view);
 const end = new EndScreen($('end'), make, view, sound);
 let match = null;
@@ -649,7 +649,6 @@ function pick(on) {
 
 const openWindow = id => () => {
 	closePopups();
-	if (id === 'options') $(id).querySelector('.close').textContent = match ? 'Options' : 'Team Colors';
 	$(id).showModal();
 };
 const showKeys = openWindow('keys');
@@ -665,7 +664,7 @@ function fillColours() {
 		return make('label', {}, make('span', {}, label), make('i', { className: 'swatch' }), select);
 	};
 	$('colours').append(
-		make('label', {}, make('input', { type: 'checkbox', onchange: event => choose('on', event.target.checked) }), 'Colorblind team colors'),
+		make('label', {}, make('input', { type: 'checkbox', onchange: event => choose('on', event.target.checked) }), 'Custom team colors'),
 		make('fieldset', {}, pick('left', 'Left team'), pick('right', 'Right team'), pick('ball', 'Ball', [make('option', { value: 0 }, 'Automatic')])));
 }
 
@@ -678,7 +677,6 @@ function showColours() {
 		const number = select.name === 'ball' ? now.ballSeen : now[select.name];
 		select.previousElementSibling.style.setProperty('--colour', COLOURS.find(colour => colour.number === number).field);
 	}
-	document.documentElement.classList.toggle('colorblind', now.on);
 }
 
 // a link opens at this moment, and with the camera at this place when it follows nobody
@@ -755,7 +753,6 @@ const KEYS = {
 	Home: gameZoom,
 	s: () => toggle('people', 'camera'),
 	t: () => toggle('chat', 'chatButton'),
-	e: () => setShown('bars', !shown.bars),
 	o: () => setShown('keys', !shown.keys),
 	u: () => setLevel((level + 1) % LEVELS.length),
 	m: toggleSound,

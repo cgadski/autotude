@@ -1,4 +1,4 @@
-// The colours of the teams, and the colorblind mode of the game: one colour for each of the two teams and one for a ball that nobody has touched.
+// The colours of the teams, or ones of your own: one for each of the two teams and one for a ball that nobody has touched.
 import { SPECTATORS } from './match.js';
 
 // the colour of a team's planes and fields, and the lighter one of its names
@@ -49,7 +49,7 @@ export function choose(what, value) {
 	for (const tell of told) tell();
 }
 
-// the two teams of the match, the left one first; with more or fewer teams the mode does nothing, as in the game
+// the two teams of the match, the left one first; with more or fewer teams your own colours do nothing, as in the game
 let pair = [];
 export const setTeams = teams => (pair = teams.length === 2 ? teams : []);
 

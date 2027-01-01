@@ -110,8 +110,6 @@ label { display: flex; align-items: center; cursor: pointer; }
 #volume { appearance: none; background: linear-gradient(rgb(179 0 0 / .5), rgb(179 0 0 / .5)) center / 100% 9px no-repeat; width: 180px; margin-left: 12px; height: 21px; }
 #volume::-webkit-slider-thumb { appearance: none; width: 15px; height: 19px; background: url(ui/slider-default.png); }
 .kills { color: #0f0; }
-.colorblind .kills { color: #7dbbff; }
-.colorblind .deaths { color: #ffab52; }
 .deaths { color: red; }
 
 #chat { position: absolute; left: 0; bottom: var(--bar); width: min(560px, 100%); height: var(--chat); }
