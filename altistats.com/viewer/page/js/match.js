@@ -74,7 +74,7 @@ export class Match {
 	}
 
 	sort(events) {
-		Object.assign(this, { chat: [], kills: [], goals: [], scores: [], stats: [], awards: [], clocks: [], phases: [], servers: [], people: new Map(), deaths: new Map() });
+		Object.assign(this, { chat: [], kills: [], goals: [], scores: [], stats: [], awards: [], pings: new Map(), ratings: new Map(), clocks: [], phases: [], servers: [], people: new Map(), deaths: new Map() });
 		this.statsLeft = MOST_STATS;
 		const points = {};
 		const settled = new Set(events.filter(event => event.kind === 'score').map(event => `${event.tick} ${event.team}`));
@@ -157,6 +157,15 @@ export class Match {
 			this.statsLeft -= rows.length;
 			if (this.statsLeft < 0) throw tooBig();
 			this.stats.push({ tick: event.tick, players: new Map(rows.map(([id, row]) => [Number(id), Array.from(NO_STATS, (_, i) => Number(row?.[i]) || 0)])) });
+		} else if (meta.altreplay === 'ping' || meta.altreplay === 'rating') {
+			const saved = meta.altreplay === 'ping' ? this.pings : this.ratings;
+			for (const [id, told] of Object.entries(meta.data ?? {})) {
+				const value = meta.altreplay === 'ping' ? told : told?.['4BALL'];
+				if (!Number.isInteger(value)) continue;
+				if (--this.statsLeft < 0) throw tooBig();
+				if (!saved.has(Number(id))) saved.set(Number(id), []);
+				saved.get(Number(id)).push({ tick: event.tick, value });
+			}
 		} else if (meta.altreplay === 'awards') {
 			const rows = Object.entries(meta.data);
 			this.statsLeft -= rows.length;
@@ -210,6 +219,17 @@ export class Match {
 			goal.players.forEach((person, i) => add(person, i ? 4 : 3, goal.tick));
 		}
 		return id => counted.get(id) ?? [0, null, 0, 0, 0, null, null];
+	}
+
+	pingAt(id, tick) {
+		const saved = at(this.pings.get(id) ?? [], tick);
+		return saved && saved.tick >= this.joinedAt(id, tick) ? saved.value : null;
+	}
+
+	// the ladder rating before the match, which the recording learns a little after the player comes in
+	ratingOf(id, tick) {
+		const joined = this.joinedAt(id, tick);
+		return this.ratings.get(id)?.find(saved => this.joinedAt(id, saved.tick) === joined)?.value ?? null;
 	}
 
 	// what the server counted, known once the round is over: the numbers of a player by name, or null

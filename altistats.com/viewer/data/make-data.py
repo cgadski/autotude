@@ -162,6 +162,9 @@ def main(database, folder):
         FROM last_played l JOIN handles h USING (handle_key) LEFT JOIN handle_nicks n USING (handle_key)
         ORDER BY l.last_played DESC, h.handle""").fetchall()
     number = {key: index for index, (key, *_) in enumerate(players)}
+    accounts = {}
+    for key, account in db.execute("SELECT handle_key, vapor FROM vapor_handle NATURAL JOIN vapors ORDER BY 1, 2"):
+        accounts.setdefault(key, []).append(account)
 
     months = [row[0] for row in db.execute("SELECT DISTINCT time_bin FROM temp.season ORDER BY time_bin DESC")]
     totals = {}
@@ -200,7 +203,8 @@ def main(database, folder):
         WHERE started_at > strftime('%s', 'now', 'start of day', '-91 days') + 0 ORDER BY started_at""").fetchall())
     written += write(folder, "totals.json", {
         "seasons": seasons, "games": counts, "months": months,
-        "players": [[handle, json.loads(nicks) if nicks else [], last] for _, handle, nicks, last in players],
+        "players": [[handle, json.loads(nicks) if nicks else [], last, accounts.get(key, [])] for key, handle, nicks, last in players],
+        "ticks": db.execute("SELECT sum(duration) FROM temp.season JOIN replays USING (replay_key)").fetchone()[0],
         "totals": rows,
     })
     made = write_games(db, folder)

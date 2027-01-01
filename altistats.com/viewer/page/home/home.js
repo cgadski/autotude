@@ -1,5 +1,5 @@
 // The home page on altistats.com: games, players and their stats around the viewer. main.js starts it.
-import { around, byMonth, games, HOUR, latestGames, oneGame, PLANES, ranking, recent, servers, STATS, sumsOf, totals } from './data.js';
+import { around, byMonth, flownByMonth, games, HOUR, latestGames, oneGame, PLANES, ranking, recent, servers, STATS, sumsOf, totals } from './data.js';
 import { choice as colourChoice, onColours, seen, teamOf } from '../js/colours.js';
 import { hideTip, ladderTimes, online, overTime, scale, strip } from './charts.js';
 
@@ -246,18 +246,28 @@ function serverPart() {
 	return [head('Servers', 'players now'), now, head('Players Online', 'last 3 days'), chart];
 }
 
+// the ladder that these games are from
+const planeBall = () => make('a', { className: 'ladder', href: 'https://planeball.com/', target: '_blank', rel: 'noopener' }, make('img', { src: 'home/planeball.png', alt: 'PlaneBall.com' }), box('', make('b', {}, 'Ranked 4v4 Ladder'), make('span', { className: 'button' }, 'PlaneBall.com')));
+
+function allTime(data) {
+	const all = [...sumsOf(data, {}).values()], sum = name => all.reduce((sum, one) => sum + one[name], 0);
+	return box('all', ...[[data.played.games, 'games'], [data.played.hours, 'hours'], [sum('goals'), 'goals'], [sum('kills'), 'kills']].map(([value, name]) => make('p', {}, make('b', {}, number(value)), make('small', {}, name))));
+}
+
 const pages = {
 	async home() {
 		const data = await totals(), [latest, times] = await Promise.all([games(data.seasons[0]), recent().catch(() => [])]);
 		const few = latest.slice(0, Math.max(14, Math.floor((innerHeight - 270) / 40)));
 		document.title = 'Altistats';
 		return ['Altistats', box('two', box('', ...best(latest), head('Latest Games', few[0] ? dayName(few[0].day) : '', link({ p: 'games' }, { className: 'button right' }, 'All Games')), make('ol', { className: 'games brief' }, ...few.flatMap((game, i) => [i && game.day !== few[i - 1].day ? make('li', { className: 'day' }, dayName(game.day)) : '', gameRow(game, {})]))),
-			box('', ...serverPart(), head('Ladder Times', 'last 3 months'), ladderTimes(times)))];
+			box('', planeBall(), ...serverPart(), head('Ladder Times', 'last 3 months'), ladderTimes(times), head('All Time'), allTime(data)))];
 	},
 	async games(query) {
 		list = listFrom(query, await totals());
 		document.title = 'Games - Altistats';
-		return ['Games', ...await gamesWith(list, { p: 'games' })];
+		const [filters, ...rest] = await gamesWith(list, { p: 'games' });
+		filters.append(make('button', { title: 'Watch a replay from your computer', onclick: () => $('file').click() }, 'Open File...'));
+		return ['Games', filters, ...rest];
 	},
 	async game(query) {
 		return ['Games', ...await gamePage(await totals(), query.get('game') ?? '')];
@@ -276,7 +286,7 @@ const pages = {
 			for (const row of rows.children) row.hidden = !row.words.includes(words);
 		};
 		input.oninput = filterRows;
-		const row = (player, ...parts) => Object.assign(make('li', {}, link({ p: 'players', player: player.name }, { className: 'over', 'aria-label': player.name }), ...parts), { words: [player.name, ...player.nicks].join('\n').toLowerCase() });
+		const row = (player, ...parts) => Object.assign(make('li', {}, link({ p: 'players', player: player.name }, { className: 'over', 'aria-label': player.name }), ...parts), { words: [player.name, ...player.nicks, ...player.accounts].join('\n').toLowerCase() });
 		if (!stat) {
 			rows.classList.add('everyone');
 			rows.append(...data.players.map(player => row(player, make('span', {}, player.name), make('small', {}, player.nicks.filter(nick => nick !== player.name).join(', ')), make('span', { className: 'when' }, ago(player.last)))));
@@ -382,7 +392,8 @@ async function playerPage(data, name, query) {
 	const top = box('about', make('h2', {}, name), about('Games', [number(sums.won), 'good'], ` won of ${number(sums.played)}`), about('Kills and Deaths', [number(sums.kills), 'good'], ' / ', [number(sums.deaths), 'bad']), about('Time Played', number(Math.round(sums.alive / HOUR)), ' hours'),
 		nicks.length ? make('p', { title: nicks.join(', ') }, nicks.length > 1 ? 'Nicknames' : 'Nickname', nicks.length > 3 ? make('details', {}, make('summary', {}, few, make('small', {}, ` and ${nicks.length - 3} more`)), nicks.slice(3).join(', ')) : make('b', {}, few)) : null);
 	const chosen = [season?.name, PLANES[plane]].filter(Boolean).join(', ');
-	const tabs = box('tabs', tab({ ...me, view: null }, !inGames, 'Stats'), tab({ ...me, view: 'games' }, inGames, 'Games'), chosen ? chip(chosen, () => go(address({ ...me, season: null, plane: null }), true)) : null);
+	const tabs = box('tabs', tab({ ...me, view: null }, !inGames, 'Stats'), tab({ ...me, view: 'games' }, inGames, 'Games'), chosen ? chip(chosen, () => go(address({ ...me, season: null, plane: null }), true)) : null,
+		player.accounts.length ? make('small', { className: 'accounts' }, player.accounts.length > 1 ? 'Account IDs ' : 'Account ID ', ...player.accounts.map(id => make('code', {}, id))) : null);
 	if (inGames) {
 		const state = { ...listFrom(query, data), flier: name };
 		list = { ...state, with: [name, ...state.with] };
@@ -406,7 +417,19 @@ async function playerPage(data, name, query) {
 		box('', title('Against Everyone', make('small', {}, 'better is to the right')), ...STATS.filter(({ aside }) => !aside).map(one => line(one.name, one, filter, { stat: one.key }, one === stat))),
 		box('', title(stat.name, key('mine', name), key('middle', 'typical player'), link({ p: 'players', stat: stat.key, time: season?.key ?? 'all', plane }, { className: 'right' }, 'Ranking')), overTime(byMonth(data, player, stat, plane), stat, name, season, field) ?? make('p', { className: 'quiet' }, 'Not enough games yet.')),
 		box('', title('By Plane', make('small', {}, stat.name)), ...[['All Planes', null], ...PLANES.map((name, i) => [name, i])].map(([title, one]) => line(title, stat, { ...filter, plane: one }, { plane: one }, one === plane))),
-		box('', title('Latest Games'), played.length ? make('ol', { className: 'latest' }, ...played.map(game => playerGame(game, name))) : make('p', { className: 'quiet' }, 'No games found.')))];
+		box('', title('Latest Games'), played.length ? make('ol', { className: 'latest' }, ...played.map(game => playerGame(game, name))) : make('p', { className: 'quiet' }, 'No games found.'))), planesByMonth(flownByMonth(data, player, season), name)];
+}
+
+function planesByMonth({ months, planes }, name) {
+	if (!planes.length) return null;
+	const most = Math.max(...planes.flatMap(({ counts }) => counts)), when = month => new Date(month + '-15T12:00');
+	const table = make('table', { className: 'flights' }, make('tr', {}, make('th'), ...months.map((month, i) => make('th', {}, when(month).toLocaleDateString('en', { month: 'short' }), make('small', {}, !i || month.endsWith('-01') ? month.slice(0, 4) : '')))),
+		...planes.map(({ name: title, plane, counts }) => make('tr', {}, make('th', { title }, make('img', { src: `home/planes/${PICTURES[plane]}.webp`, alt: '' }), title), ...counts.map((count, i) => {
+			const cell = make('td', { title: count ? `${title}, ${when(months[i]).toLocaleDateString('en', { month: 'long', year: 'numeric' })}: ${number(count)} game${count === 1 ? '' : 's'}` : '' }, count || '');
+			cell.style.setProperty('--much', count ? .15 + .85 * count / most : 0);
+			return cell;
+		}))));
+	return box('hangar', box('title', make('h3', {}, 'Planes by Month'), make('small', {}, 'games')), box('wide', table));
 }
 
 // the player's own team comes first, in its color
@@ -471,6 +494,7 @@ export async function draw() {
 		$('home').replaceChildren(...parts.filter(Boolean));
 		// on a phone these are one line that scrolls
 		for (const row of $('home').querySelectorAll('.picks')) row.scrollLeft = (row.querySelector('[aria-current="true"]')?.offsetLeft ?? 0) - row.offsetLeft - 60;
+		for (const wide of $('home').querySelectorAll('.wide')) wide.scrollLeft = wide.scrollWidth;
 		shown = location.search;
 	} catch (error) {
 		console.error(error);

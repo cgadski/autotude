@@ -26,10 +26,11 @@ export const servers = () => read('/api/listings');
 export const recent = () => fresh('data/recent.json', games => games);
 
 const short = name => name.toLowerCase().replace(/^season /, '').replace(/\W+/g, '-');
-export const totals = () => fresh('data/totals.json', ({ seasons, months, players, totals: rows }) => ({
+export const totals = () => fresh('data/totals.json', ({ seasons, months, players, totals: rows, games = [], ticks = 0 }) => ({
+	played: { games: games.reduce((sum, count) => sum + count, 0), hours: Math.round(ticks / HOUR) },
 	seasons: seasons.map((name, index) => ({ name, index, key: short(name) })),
 	months,
-	players: players.map(([name, nicks, last], index) => ({ name, nicks, last, index })),
+	players: players.map(([name, nicks, last, accounts = []], index) => ({ name, nicks, last, accounts, index })),
 	rows,
 	tables: new Map(),
 }));
@@ -121,6 +122,14 @@ export async function latestGames(data, player, season, plane, wanted, count) {
 		found = [...found, ...(await gamesOf(one)).filter(wanted)].sort((a, b) => b.start - a.start).slice(0, count);
 	}
 	return found;
+}
+
+// how many games somebody flew each plane in, for every month since the first
+export function flownByMonth(data, player, season) {
+	const mine = data.rows.filter(([who, , one]) => who === player.index && (!season || one === season.index)), flown = new Map();
+	for (const [, plane, , month, ...values] of mine) flown.set(`${plane} ${month}`, (flown.get(`${plane} ${month}`) ?? 0) + values[FIELDS.indexOf('played')]);
+	const numbers = mine.map(([, , , month]) => month), last = Math.min(...numbers), months = mine.length ? Array.from({ length: Math.max(...numbers) - last + 1 }, (_, i) => Math.max(...numbers) - i) : [];
+	return { months: months.map(month => data.months[month]), planes: PLANES.map((name, plane) => ({ name, plane, counts: months.map(month => flown.get(`${plane} ${month}`) ?? 0) })).filter(({ counts }) => counts.some(Boolean)) };
 }
 
 // month by month, oldest first, a month with two seasons twice: the player's value and the one in the middle of everybody's

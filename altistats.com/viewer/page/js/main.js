@@ -501,7 +501,7 @@ function fillBoard(alive) {
 	const goals = hasBall();
 	const list = players().map(person => {
 		const [kills, assists, deaths, scored, helped, , ping] = statsOf(person.id);
-		return { person, kills, assists: assists ?? awardsOf?.(person.id).assists ?? null, deaths, scored, helped, ping, rating: known.get(person.name)?.rating ?? null };
+		return { person, kills, assists: assists ?? awardsOf?.(person.id).assists ?? null, deaths, scored, helped, ping: ping ?? match.pingAt(person.id, tick), rating: match.ratingOf(person.id, tick) ?? known.get(person.name)?.rating ?? null };
 	}).sort((a, b) => (goals ? b.scored - a.scored : 0) || b.kills - a.kills || a.deaths - b.deaths);
 	const points = match.pointsAt(tick);
 	const watching = spectators().map(person => person.name);
@@ -886,7 +886,7 @@ $('keys').querySelector('.content').append(...Object.entries(KEY_HELP).map(([tit
 fillColours();
 showColours();
 for (const dialog of document.querySelectorAll('dialog')) dialog.onclick = event => (event.target === dialog || event.target.closest('.close')) && dialog.close();
-for (const [button, id] of [['keysButton', 'keys'], ['startKeys', 'keys'], ['optionsButton', 'options'], ['startColours', 'options']]) $(button).onclick = openWindow(id);
+for (const [button, id] of [['keysButton', 'keys'], ['startKeys', 'keys'], ['optionsButton', 'options'], ['startColours', 'options']]) if ($(button)) $(button).onclick = openWindow(id);
 $('infoButton').onclick = showInfo;
 $('play').onclick = () => setPlaying(!playing);
 $('speed').onclick = () => setSpeed(SPEEDS[(SPEEDS.findIndex(([value]) => value === speed) + 1) % SPEEDS.length][0]);
@@ -926,7 +926,7 @@ $('player').addEventListener('click', event => event.target.closest('#pick') || 
 
 // --- files ---
 
-$('open').onclick = () => $('file').click();
+if ($('open')) $('open').onclick = () => $('file').click();
 $('file').onchange = () => {
 	const [file] = $('file').files;
 	// so that the same file can be picked again
