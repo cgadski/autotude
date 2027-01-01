@@ -113,7 +113,10 @@ class ParallaxView extends Graphics {
 
 	override function sync(ctx:RenderContext) {
 		final mapW = state.geom.maxX, mapH = state.geom.maxY;
-		final visW = Viewer.WIDTH / state.scale, visH = Viewer.HEIGHT / state.scale;
+		// the window shows more than WIDTH x HEIGHT if it has another shape
+		final canvas = state.canvas;
+		final zoom = state.scale * Math.min(canvas.clientWidth / Viewer.WIDTH, canvas.clientHeight / Viewer.HEIGHT);
+		final visW = canvas.clientWidth / zoom, visH = canvas.clientHeight / zoom;
 
 		// In game the camera shows at most a screen of the map, which views
 		// are big enough to cover. When zoomed out further, stretch a view so
@@ -129,8 +132,10 @@ class ParallaxView extends Graphics {
 	static function parallax(center:Float, visible:Float, mapSize:Float, viewSize:Float):Float {
 		if (viewSize == mapSize)
 			return 0;
+		if (visible >= mapSize)
+			return (mapSize - viewSize) / 2;
 		final camStart = center - visible / 2;
-		final f = mapSize > visible ? hxd.Math.clamp(camStart / (mapSize - visible), 0, 1) : 0.5;
+		final f = hxd.Math.clamp(camStart / (mapSize - visible), 0, 1);
 		return camStart - f * (viewSize - visible);
 	}
 }
