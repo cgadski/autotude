@@ -103,7 +103,7 @@ def write_games(db, folder):
     """A file per game, only for the games that are new or whose players or numbers changed."""
     os.makedirs(os.path.join(folder, "game"), exist_ok=True)
     marks = {}
-    for row in db.execute("SELECT replay_key, team, goals, points, kills, deaths, pos FROM game_stats ORDER BY replay_key, handle_key"):
+    for row in db.execute("SELECT replay_key, handle, team, goals, points, kills, deaths, pos FROM game_stats JOIN handles USING (handle_key) ORDER BY 1, 2"):
         marks[row[0]] = zlib.crc32(repr(row).encode(), marks.get(row[0], FORMAT))
     for key, name in db.execute("SELECT DISTINCT replay_key, handle FROM player_key_handle JOIN handles USING (handle_key) ORDER BY 1, 2"):
         if key in marks:
