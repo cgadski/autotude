@@ -213,8 +213,8 @@ export class Match {
 
 	// what the server counted, known once the round is over: the numbers of a player by name, or null
 	awardsAt(tick) {
-		const saved = at(this.awards, tick)?.players;
-		return saved ? id => saved.get(id) ?? {} : null;
+		const saved = at(this.awards, tick);
+		return saved ? id => (this.joinedAt(id, tick) <= saved.tick && saved.players.get(id)) || {} : null;
 	}
 
 	// deaths by nobody else's hand

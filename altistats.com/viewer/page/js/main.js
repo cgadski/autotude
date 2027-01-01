@@ -504,7 +504,7 @@ function fillBoard() {
 		...list.filter(({ person }) => person.team === team).sort((a, b) => (goals ? b.stats[3] - a.stats[3] : 0) || b.stats[0] - a.stats[0]).map(({ person, stats, round, chosen }) => make('tr', { team },
 			make('td', {}, person.name), ...(goals ? [make('td', {}, String(stats[3])), make('td', {}, String(stats[4]))] : []), make('td', { className: 'kills' }, String(stats[0])), has(1) ? make('td', { className: 'assists' }, String(stats[1] ?? '')) : null,
 			make('td', { className: 'deaths' }, String(stats[2])), make('td', { className: 'crashes' }, String(crashesOf(person.id))), ...extra.map(([name, , , show]) => make('td', { className: 'round' }, round[name] === undefined ? '' : String(show(round[name])))), make('td', { className: 'perks' }, ...chosen.map(perk => art.common.icon(perk, 28))),
-			has(5) ? make('td', { className: 'xp' }, String(stats[5])) : null, has(6) ? make('td', { className: 'ping' }, person.bot ? 'bot' : String(stats[6])) : null)));
+			has(5) ? make('td', { className: 'xp' }, String(stats[5] ?? '')) : null, has(6) ? make('td', { className: 'ping' }, person.bot ? 'bot' : String(stats[6])) : null)));
 		return [make('div', { className: 'teams' }, ...teams.map(header)), make('div', { className: extra.length ? 'lists wide' : 'lists' }, ...teams.map(table)), make('footer', {}, ...aboutServer(watching))];
 	});
 }
@@ -567,6 +567,7 @@ function setShown(name, on) {
 	$('options').querySelector(`[name=${name}]`).checked = on;
 	if (name === 'hd') setHd(on);
 	if (name === 'hd' || name === 'skins') remember(name, on);
+	if (name === 'skins') end.drawn = false;
 	if (name === 'smooth') {
 		match.smoothing = on;
 		view.effects.born.clear();
