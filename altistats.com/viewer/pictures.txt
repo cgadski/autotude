@@ -1,0 +1,8 @@
+/art/
+/maps/
+/sounds/
+/ui/
+/icon.png
+/home/maps/
+/home/perks/
+/home/planes/

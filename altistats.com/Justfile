@@ -24,6 +24,20 @@ pull:
 	rsync -rhv build/client_configs/ root@altistats.com:/root/alti_home/client_configs/
 	{{ COMPOSE }} pull
 
+# upload the new viewer and home page, served at /viewer/; the pictures, maps and sounds on the server stay as they are
+upload-new-viewer:
+	rsync -rhzv --checksum --chmod=D755,F644 --exclude-from=viewer/pictures.txt viewer/page/ root@altistats.com:/root/viewer/
+
+# get those pictures, maps and sounds, to try the new viewer on your own computer
+pull-viewer-pictures:
+	rsync -rhzv --files-from=viewer/pictures.txt root@altistats.com:/root/viewer/ viewer/page/
+
+# upload the script that writes the home page's games and stats every 5 minutes
+upload-viewer-data:
+	ssh root@altistats.com "mkdir -p /root/viewer-data /root/viewer/data"
+	rsync -v --checksum viewer/data/make-data.py root@altistats.com:/root/viewer-data/
+	rsync -v --checksum --chmod=F644 --chown=root:root viewer/data/viewer-data.cron root@altistats.com:/etc/cron.d/viewer-data
+
 # build/upload replay viewer + resources, served at /viewer/old/ (/viewer/ has the new viewer)
 upload-viewer:
 	make -C .. viewer/out/viewer.js game_resources

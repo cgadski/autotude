@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-replays="/recordings/" data-exit="?p=game&amp;game=" data-old="old/" data-home="../home/home.js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Altistats</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="player.css">
+<link rel="stylesheet" href="home/home.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<main id="start">
+	<nav>
+		<a href="?" data-page="home">Home</a>
+		<a href="?p=games" data-page="games">Games</a>
+		<a href="?p=players" data-page="players">Players</a>
+		<button id="open"><span><u>O</u>pen File...</span></button>
+		<button id="startKeys"><span><u>K</u>eys</span></button>
+		<button id="startColours"><span>Team Colors</span></button>
+		<a href="/">Old Site</a>
+		<input id="file" type="file" accept=".pb,.gz,.altreplay" hidden>
+	</nav>
+	<section class="window">
+		<h1 id="startTitle">Altistats</h1>
+		<div class="content">
+			<p id="problem" role="alert" hidden></p>
+			<div id="home"></div>
+		</div>
+	</section>
+</main>
+
+<div id="player" hidden>
+	<canvas id="screen" aria-label="The match"></canvas>
+	<section id="end" hidden aria-label="End of the match"></section>
+	<div id="score"></div>
+
+	<section id="people" class="window" aria-label="Players"><h2><button id="fold" aria-expanded="true">Players</button></h2><div class="content"></div></section>
+	<ol id="kills" class="lines" aria-label="Kill log"></ol>
+	<ol id="latest" class="lines" aria-label="Latest chat"></ol>
+
+	<section id="chat" class="window" hidden aria-label="Chat">
+		<h2><button class="close" title="Close">Goals and Chat</button></h2>
+		<div class="content">
+			<div class="filters">
+				<label><input type="checkbox" id="chatGoals" checked>Goals</label>
+				<label><input type="checkbox" id="chatAll" checked>All</label>
+				<label><input type="checkbox" id="chatTeam" checked>Team</label>
+				<label><input type="checkbox" id="chatSpec" checked>Spectators</label>
+				<label><input type="checkbox" id="chatServer" checked>Server</label>
+			</div>
+			<ol id="lines"></ol>
+		</div>
+	</section>
+
+	<section id="show" class="window" hidden aria-label="Menu">
+		<h2><button class="close" title="Close"><span id="title"></span></button></h2>
+		<div class="content">
+			<div>
+				<button class="games" aria-pressed="false">Games</button>
+				<button id="scoresButton" data-key="Tab">Scoreboard</button>
+				<button id="chatButton" data-key="T">Goals and Chat</button>
+			</div>
+			<div>
+				<button id="optionsButton">Options</button>
+				<button id="keysButton" data-key="H">Keys</button>
+				<label>Volume <input id="volume" type="range" min="0" max="100"></label>
+			</div>
+			<div>
+				<button id="share">Copy Link</button>
+				<button id="full">Full Screen</button>
+				<button class="old" title="Opens this moment in the old viewer">Old Viewer</button>
+				<button id="leave">Back to Home</button>
+			</div>
+		</div>
+	</section>
+
+	<section id="board" class="window" hidden aria-label="Scoreboard"><h2><button class="close" title="Close">Scoreboard</button></h2><div class="content"></div></section>
+
+	<section id="pick" class="window" hidden aria-label="Games"><h2><button class="close" title="Close">Games</button></h2><div class="content"></div></section>
+	<a id="next" class="button" hidden>Next Game</a>
+
+	<output id="watched"></output>
+	<output id="notice"></output>
+	<button id="back">Show UI</button>
+	<section id="bar">
+		<button class="games" aria-pressed="false">Games</button>
+		<button id="play">Pause</button>
+		<output id="played"></output>
+		<div id="timeline" role="slider" tabindex="0" aria-label="Time in the match" aria-valuemin="0"><div id="marks"></div><div id="bookmarks"></div><div id="knob"></div><output id="hover" hidden></output></div>
+		<output id="total"></output>
+		<button id="speed" title="Speed">1x</button>
+		<button id="camera" title="Camera">Ball</button>
+		<button id="zoom" title="100% is the normal view of the game. Click for the view the players had.">Zoom 100%</button>
+		<button id="soundButton" aria-pressed="false">Sound</button>
+		<button class="old" title="Opens this moment in the old viewer">Old Viewer</button>
+		<button id="showButton">Menu</button>
+	</section>
+</div>
+<dialog id="keys" class="window" aria-label="Keys"><h2><button class="close" title="Close">Keys</button></h2><div class="content"></div></dialog>
+<dialog id="options" class="window" aria-label="Options"><h2><button class="close" title="Close">Options</button></h2><div class="content">
+	<section id="ui">
+		<h3>UI</h3>
+		<div id="levels"></div>
+		<div id="displays"></div>
+	</section>
+	<section id="graphics">
+		<h3>Graphics</h3>
+		<div id="pictures"></div>
+		<div id="backdrop">
+			<label><input type="checkbox" id="images" checked>Background images</label>
+			<div id="swatches"></div>
+			<output id="swatchName"></output>
+		</div>
+		<div id="colours"></div>
+	</section>
+</div></dialog>
+<div id="drop" hidden><span>Let go to watch this replay</span></div>
+</body>
+</html>

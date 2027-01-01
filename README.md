@@ -46,6 +46,7 @@ Notes on working on the project, e.g. [extending the replay format](docs/extendi
 Source altistats.com, including docker compose files.
 
 - `altistats.com/site`: sveltekit source
+- `altistats.com/viewer`: the new replay viewer and home page at [/viewer/](https://altistats.com/viewer/), see [its README](altistats.com/viewer/README.md)
 - `altistats.com/prod.yml`: docker compile file for the whole operation (listing bot, replay bots, website, replay indexer/stat counter)
 
 ## `proto/`
