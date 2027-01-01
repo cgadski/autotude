@@ -1,6 +1,6 @@
 # The new viewer
 
-The replay viewer and home page at [altistats.com/viewer/](https://altistats.com/viewer/): games, players and their stats around a player for `.pb` recordings. Plain JavaScript, no build step and no libraries. The Haxe viewer is at `/viewer/old/`, and a button in each opens the same moment in the other.
+The home page of [altistats.com](https://altistats.com/): games, players and their stats around a player for `.pb` recordings. Links to `/viewer/` lead there, and the old home page is at `/old`. Plain JavaScript, no build step and no libraries. The Haxe viewer is at `/viewer/old/`.
 
 - `page/`: what the browser gets. `js/` is the player, `home/` the games and stats around it.
 - `data/make-data.py`: writes the lists and stats that the home page reads, out of `stats.db`, which it only reads. `data/viewer-data.cron` runs it every 5 minutes.
