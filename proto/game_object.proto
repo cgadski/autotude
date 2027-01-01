@@ -156,6 +156,7 @@ message GameObject {
     optional Perk red_perk = 50;
     optional Perk blue_perk = 51;
     optional Perk green_perk = 52;
+    optional uint32 skin = 1002; // 1 shark, 2 zebra, 3 checker, 4 flame, 5 santa
 
     // # Special bot features
     optional bool controllable = 47;
