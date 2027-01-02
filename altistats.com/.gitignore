@@ -1,3 +1,12 @@
 assets/
 conf/bot_creds.csv
 build/
+# from the game, only on the server: see viewer/README.md
+viewer/page/art/
+viewer/page/maps/
+viewer/page/sounds/
+viewer/page/ui/
+viewer/page/icon.png
+viewer/page/home/maps/
+viewer/page/home/perks/
+viewer/page/home/planes/

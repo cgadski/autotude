@@ -1,7 +1,5 @@
 BEGIN;
 
--- this table needs to be dropped when handles are reassigned...
-
 -- Scorecard for each player in each game
 CREATE TABLE IF NOT EXISTS game_stats (
     replay_key INTEGER REFERENCES replays (replay_key),
@@ -16,6 +14,21 @@ CREATE TABLE IF NOT EXISTS game_stats (
     blue_perk  INTEGER,
     pos        REAL,
     PRIMARY KEY (replay_key, handle_key)
+);
+
+-- The handles that game_stats was computed with
+CREATE TABLE IF NOT EXISTS game_stats_handles (
+    replay_key INTEGER,
+    player_key INTEGER,
+    handle_key INTEGER,
+    PRIMARY KEY (replay_key, player_key)
+);
+
+-- handle keys are given out again in every run: compute games again whose players have other keys now
+DELETE FROM game_stats WHERE replay_key IN (
+    SELECT replay_key FROM player_key_handle pkh
+    LEFT JOIN game_stats_handles gsh USING (replay_key, player_key)
+    WHERE gsh.handle_key IS NOT pkh.handle_key
 );
 
 CREATE TEMP TABLE replays_fresh AS
@@ -124,5 +137,10 @@ LEFT JOIN best_loadout bl
     AND bl.handle_key = ps.handle_key
     AND bl.rn = 1
 WHERE ps.replay_key IN (SELECT replay_key FROM replays_fresh);
+
+DELETE FROM game_stats_handles WHERE replay_key IN (SELECT replay_key FROM replays_fresh);
+INSERT INTO game_stats_handles
+SELECT replay_key, player_key, handle_key FROM player_key_handle
+WHERE replay_key IN (SELECT replay_key FROM replays_fresh);
 
 COMMIT;
