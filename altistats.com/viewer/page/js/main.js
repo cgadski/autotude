@@ -27,7 +27,7 @@ const KEY_HELP = {
 };
 // the colours for behind the match that the game offers, too
 const FLAT = [['own', "Map's Own"], ['#595c61', 'Grey'], ['#000000', 'Black'], ['#1a1a1c', 'Charcoal'], ['#333336', 'Dark'], ['#8c8c8f', 'Silver'], ['#4a5568', 'Cobalt'], ['#1f4f52', 'Teal'], ['#26492c', 'Forest'], ['#5c4521', 'Bronze'], ['#52202e', 'Wine'], ['#33295e', 'Indigo']];
-const KILL_LINES = 8;
+const KILL_LINES = 6;
 const KILL_TICKS = 12 * TICKS;
 const CHAT_LINES = 10;
 const CHAT_TICKS = 20 * TICKS;
@@ -907,6 +907,15 @@ if (hdPossible && remembered('hd') === 'false') setShown('hd', false);
 if (remembered('skins') === 'false') setShown('skins', false);
 if (!hdPossible) $('pictures').querySelector('[name=hd]').parentElement.hidden = true;
 $('soundButton').onclick = toggleSound;
+function fadeKills() {
+	$('kills').style.setProperty('--clear', 1 - $('fade').value / 100);
+}
+$('fade').value = remembered('fade') ?? 25;
+$('fade').oninput = () => {
+	remember('fade', $('fade').value);
+	fadeKills();
+};
+fadeKills();
 $('volume').value = remembered('volume') ?? 60;
 $('volume').oninput = () => {
 	remember('volume', $('volume').value);

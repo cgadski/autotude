@@ -89,10 +89,14 @@ label { display: flex; align-items: center; cursor: pointer; }
 .lines i, #lines i { font-style: normal; color: var(--team); }
 .lines .quiet, #lines .quiet { color: #c0c0c0; }
 .lines .server, #lines .server { color: var(--yellow); }
-#kills { top: 6px; right: 6px; justify-items: end; }
-#kills li { background: rgb(0 0 0 / .7); pointer-events: auto; cursor: pointer; }
+#kills { left: 6px; bottom: calc(var(--bar) + 24px); text-shadow: 1px 1px 1px #000; opacity: var(--clear, .75); }
+#kills:hover { opacity: 1; }
+#kills li { background: rgb(0 0 0 / .25); pointer-events: auto; cursor: pointer; }
 #kills li:hover { background: #333; }
-#latest { left: 6px; bottom: calc(var(--bar) + 24px); max-width: min(560px, 60vw); }
+#player:has(#chat:not([hidden])) #kills { bottom: calc(var(--bar) + var(--chat) + 8px); }
+/* above the room for the kill log, as in the game */
+#latest { left: 6px; bottom: calc(var(--bar) + 148px); max-width: min(560px, 60vw); }
+:is(#kills[hidden], .ended > #kills) ~ #latest { bottom: calc(var(--bar) + 24px); }
 
 #people { z-index: 3; position: absolute; width: 250px; bottom: var(--bar); max-height: calc(100% - var(--bar) - 8px); }
 #people .content { padding: 4px 0; }
@@ -107,8 +111,8 @@ label { display: flex; align-items: center; cursor: pointer; }
 .close::after { content: ""; flex: none; width: 13px; height: 13px; background: linear-gradient(45deg, #0000 43%, #fff 43% 57%, #0000 57%), linear-gradient(-45deg, #0000 43%, #fff 43% 57%, #0000 57%); }
 .close span { overflow: hidden; text-overflow: ellipsis; }
 .close:hover, .close:focus-visible { color: var(--yellow); }
-#volume { appearance: none; background: linear-gradient(rgb(179 0 0 / .5), rgb(179 0 0 / .5)) center / 100% 9px no-repeat; width: 180px; margin-left: 12px; height: 21px; }
-#volume::-webkit-slider-thumb { appearance: none; width: 15px; height: 19px; background: url(ui/slider-default.png); }
+:is(#volume, #fade) { appearance: none; background: linear-gradient(rgb(179 0 0 / .5), rgb(179 0 0 / .5)) center / 100% 9px no-repeat; width: 180px; margin-left: 12px; height: 21px; }
+:is(#volume, #fade)::-webkit-slider-thumb { appearance: none; width: 15px; height: 19px; background: url(ui/slider-default.png); }
 .kills { color: #0f0; }
 .deaths { color: red; }
 
@@ -132,6 +136,7 @@ label { display: flex; align-items: center; cursor: pointer; }
 :is(#show, #people) [data-key]:is(:hover, :focus-visible)::after { color: #fff; }
 #show #volume { width: 140px; margin: 0; }
 #levels { display: flex; gap: 6px; }
+#killFade { display: flex; align-items: center; justify-content: space-between; }
 #displays, #pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #backdrop { display: grid; gap: 6px; }
 #swatches { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -244,7 +249,9 @@ kbd { font: 14px/20px Arial, Helvetica, sans-serif; min-width: 24px; padding: 0 
 	#start { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
 	#start nav { grid-auto-flow: column; justify-content: start; }
 	#start .window { height: auto; }
-	#kills { top: 56px; }
+	#latest { bottom: calc(var(--bar) + 98px); }
+	/* the menu and the players open over it, and it would shine through them */
+	#player:has(:is(#show, #people):not([hidden])) :is(#kills, #latest) { visibility: hidden; }
 	#score { font-size: 24px; gap: 14px; }
 	#score small { font-size: 14px; }
 	#kills, #latest { font-size: 13px; line-height: 16px; }
