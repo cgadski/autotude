@@ -180,7 +180,10 @@ export class EndScreen {
 		this.drawn = true;
 		const coloured = (tag, team, text) => make(tag, { style: `color:${teamOf(team).colour}` }, String(text));
 		const between = (values, word) => found.teams.flatMap((team, i) => [i ? word : null, coloured('span', team, values(team, i))]);
-		const name = ({ person }) => make('div', { className: 'box who', style: `color:${teamOf(person.team).colour}` }, person.name);
+		const ruler = make('canvas').getContext('2d');
+		ruler.font = '700 15px Verdana, "DejaVu Sans", sans-serif';
+		// a long name gets smaller letters: the box has room for 162 units
+		const name = ({ person }) => make('div', { className: 'box who', style: `color:${teamOf(person.team).colour};--fit:${Math.min(1, 160 / ruler.measureText(person.name).width)}` }, person.name);
 		const text = words => make('div', { className: 'box stat' }, words);
 		const result = found.teams.length ? [
 			found.winner === null ? make('h2', {}, 'Tie!') : coloured('h2', found.winner, `${teamOf(found.winner).name} Wins`),
