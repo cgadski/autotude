@@ -13,6 +13,8 @@ export const ZOOM_MIN = 0.12;
 export const ZOOM_MAX = 4;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
+// the height that the bars take above a plane
+const BARS = 25;
 const isDark = colour => colour.length === 7 && parseInt(colour.slice(1, 3), 16) + parseInt(colour.slice(3, 5), 16) + parseInt(colour.slice(5), 16) < 384;
 
 export class View {
@@ -300,7 +302,7 @@ export class View {
 		const inset = 15;
 		if (point.x > 0 && point.y > 0 && point.x < this.width && point.y < this.height - this.covered) {
 			const away = (isPlane(object) ? radiusOf(object) + 14 : 17) * camera.zoom;
-			paint.arrow(point.x, point.y - away - (isPlane(object) ? 14 : 0), 90, size, object, type, true);
+			paint.arrow(point.x, point.y - away - (isPlane(object) ? 14 + BARS * clamp(camera.zoom, 0.65, 1.5) : 0), 90, size, object, type, true);
 			return;
 		}
 		const x = clamp(point.x, inset, this.width - inset);
@@ -308,14 +310,14 @@ export class View {
 		paint.arrow(x, y, Math.atan2(y - this.height / 2, this.width / 2 - x) / RADIANS, size, object, type);
 	}
 
-	// the name above the plane, its bars below it, and the perks of the player the camera follows
+	// the name above the plane, with room for the bars between them
 	drawName(plane, wrecked = false) {
 		const { context, match } = this;
 		const place = this.nextTo(plane);
 		if (!place) return;
 		const { point, away, size } = place;
 		context.save();
-		context.translate(point.x, point.y - away);
+		context.translate(point.x, point.y - away - BARS * size);
 		context.scale(size, size);
 		context.font = '15px Arial, Helvetica, sans-serif';
 		context.textAlign = 'center';
@@ -330,14 +332,9 @@ export class View {
 		if (!isDark(colour)) context.strokeText(name, 0, -4);
 		context.fillText(name, 0, -4);
 		const half = context.measureText(name).width / 2;
-		if (plane.powerup !== undefined && !isCarrier(plane) && !wrecked) {
-			context.translate(half + 14, -8);
-			this.art.common.draw(context, 'itemCircle');
-			this.paint.icon(plane.powerup, plane.team, 9);
-			context.translate(-half - 14, 8);
-		}
-		for (let i = 0; name && plane.bars && i < ((plane.bars - 1) % 3) + 1; i++) {
-			this.paint.picture(this.art.common, `veteran_bars/${plane.bars < 4 ? 'bronze' : plane.bars < 7 ? 'silver' : 'gold'}_bar`, { x: -half - 11, y: 2 + 6 * i });
+		const rows = name && plane.bars ? ((plane.bars - 1) % 3) + 1 : 0;
+		for (let i = 0; i < rows; i++) {
+			this.paint.picture(this.art.common, `veteran_bars/${plane.bars < 4 ? 'bronze' : plane.bars < 7 ? 'silver' : 'gold'}_bar`, { x: -half - 14, y: 12 - 3 * rows + 6 * i });
 		}
 		context.restore();
 	}
@@ -345,7 +342,7 @@ export class View {
 	// where the name and the bars of a plane go, or nothing when it is out of sight
 	nextTo(plane) {
 		const point = this.toScreen(plane.x, plane.y);
-		if (point.x < -80 || point.y < -80 || point.x > this.width + 80 || point.y > this.height + 80) return null;
+		if (point.x < -80 || point.y < -80 || point.x > this.width + 80 || point.y > this.height + 120) return null;
 		return { point, away: radiusOf(plane) * this.camera.zoom, size: clamp(this.camera.zoom, 0.65, 1.5) };
 	}
 
@@ -387,32 +384,47 @@ export class View {
 		context.restore();
 	}
 
+	// throttle, health and energy above the plane with the item it carries next to them, and below it the perks of the player the camera follows
 	drawBars(plane, followed) {
 		const { context } = this;
 		const place = this.nextTo(plane);
 		if (!place) return;
 		const { point, away, size } = place;
 		context.save();
-		context.translate(Math.round(point.x), Math.round(point.y + away));
+		context.translate(Math.round(point.x), Math.round(point.y - away));
 		context.scale(size, size);
 		const health = clamp(plane.health / 1000, 0, 1);
-		const bar = (part, colour, top, high) => {
-			context.fillStyle = colour;
-			context.fillRect(-20, top, 40 * clamp(part, 0, 1), high);
-		};
-		context.fillStyle = 'rgb(0 0 0 / .6)';
-		context.fillRect(-22, 5, 44, 16);
-		bar(health + (plane.healing ?? 0) / 1000, '#e0e0e0', 7, 4);
-		bar(health, '#0f0', 7, 4);
-		bar(plane.energy / 1000, '#1a70ff', 12, 3);
-		bar(plane.stalled ? 0 : plane.throttle / 1000, '#ff640f', 16, 3);
-		if (plane.owner === followed) {
-			context.translate(-34, 38);
-			context.scale(0.7, 0.7);
-			for (const picture of perkPictures(plane)) {
-				this.art.common.draw(context, picture);
-				context.translate(49, 0);
+		const bar = (top, ...parts) => {
+			context.fillStyle = '#000';
+			context.fillRect(-20, top, 40, 6);
+			for (const [part, colour] of parts) {
+				const long = 38 * clamp(part, 0, 1);
+				context.fillStyle = colour;
+				context.fillRect(-19, top + 1, long, 4);
+				context.fillStyle = 'rgb(255 255 255 / .25)';
+				context.fillRect(-19, top + 1, long, 1);
+				context.fillStyle = 'rgb(0 0 0 / .3)';
+				context.fillRect(-19, top + 4, long, 1);
 			}
+		};
+		bar(-25, [plane.stalled ? 0 : plane.throttle / 1000, '#ff640f']);
+		bar(-18, [health + (plane.healing ?? 0) / 1000, '#e0e0e0'], [health, '#0f0']);
+		bar(-11, [plane.energy / 1000, '#1a70ff']);
+		if (plane.powerup !== undefined && !isCarrier(plane)) {
+			context.translate(34, -15);
+			this.art.common.draw(context, 'itemCircle');
+			this.paint.icon(plane.powerup, plane.team, 9);
+		}
+		context.restore();
+		if (plane.owner !== followed) return;
+		context.save();
+		context.translate(Math.round(point.x), Math.round(point.y + away));
+		context.scale(size, size);
+		context.translate(-34, this.show.keys ? 38 : 20);
+		context.scale(0.7, 0.7);
+		for (const picture of perkPictures(plane)) {
+			this.art.common.draw(context, picture);
+			context.translate(49, 0);
 		}
 		context.restore();
 	}
